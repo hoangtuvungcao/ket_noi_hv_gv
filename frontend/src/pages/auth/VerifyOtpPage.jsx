@@ -19,19 +19,23 @@ const VerifyOtpPage = () => {
 
   const [email, setEmail] = useState(emailParam);
   const [otp, setOtp] = useState('');
-  const [timeLeft, setTimeLeft] = useState(300); // 5 phút = 300 giây
+  const [expiresAt, setExpiresAt] = useState(() => {
+    const expiry = location.state?.expiresAt ? new Date(location.state.expiresAt).getTime() : null;
+    return expiry && Number.isFinite(expiry) ? expiry : null;
+  });
+  const [resendAt, setResendAt] = useState(() => location.state?.codeSent ? Date.now() + 60000 : 0);
+  const [now, setNow] = useState(Date.now);
+  const timeLeft = Math.max(0, Math.ceil((expiresAt - now) / 1000));
+  const resendWait = Math.max(0, Math.ceil((resendAt - now) / 1000));
   const [isLoading, setIsLoading] = useState(false);
   const [isResending, setIsResending] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
 
   useEffect(() => {
-    if (timeLeft <= 0) return;
-    const timer = setInterval(() => {
-      setTimeLeft((prev) => prev - 1);
-    }, 1000);
+    const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);
-  }, [timeLeft]);
+  }, []);
 
   const formatTime = (seconds) => {
     const mins = Math.floor(seconds / 60);
@@ -60,9 +64,7 @@ const VerifyOtpPage = () => {
       const res = await authService.verifyOtp({ email: email.trim(), otp: otp.trim() });
       if (res.success) {
         setSuccessMsg('Xác thực tài khoản thành công! Đang chuyển đến trang đăng nhập...');
-        setTimeout(() => {
-          navigate('/login');
-        }, 1500);
+        navigate('/login', { replace: true, state: { from: location.state?.from, message: 'Xác thực email thành công. Bạn có thể đăng nhập.' } });
       }
     } catch (err) {
       setErrorMsg(err.error?.message || err.message || 'Mã OTP không chính xác hoặc đã hết hạn');
@@ -72,6 +74,7 @@ const VerifyOtpPage = () => {
   };
 
   const handleResend = async () => {
+    if (resendWait > 0 || isResending) return;
     if (!email) {
       setErrorMsg('Vui lòng nhập email để nhận lại mã OTP');
       return;
@@ -85,7 +88,10 @@ const VerifyOtpPage = () => {
       const res = await authService.resendOtp({ email: email.trim() });
       if (res.success) {
         setSuccessMsg('Mã OTP mới đã được gửi lại vào email của bạn');
-        setTimeLeft(300);
+        setExpiresAt(res.data?.expiresAt ? new Date(res.data.expiresAt).getTime() : Date.now() + 300000);
+        setResendAt(Date.now() + 60000);
+        setNow(Date.now());
+        setOtp('');
       }
     } catch (err) {
       setErrorMsg(err.error?.message || err.message || 'Không thể gửi lại mã OTP lúc này');
@@ -105,7 +111,7 @@ const VerifyOtpPage = () => {
             Xác thực mã OTP
           </h2>
           <p className="text-sm text-slate-500 leading-relaxed">
-            Mã OTP 6 chữ số đã được gửi tới email của bạn (hoặc hiển thị tại console máy chủ).
+            Nhập mã OTP 6 chữ số trong email xác thực. Nếu chưa nhận được mã, kiểm tra thư rác hoặc chọn gửi lại.
           </p>
         </div>
 
@@ -129,8 +135,9 @@ const VerifyOtpPage = () => {
             <input
               type="email"
               required
+              autoComplete="email"
               value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              onChange={(e) => { setEmail(e.target.value); setExpiresAt(null); setOtp(''); setResendAt(0); }}
               placeholder="vidu@gmail.com"
               className="w-full px-4 py-3 text-base rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-100 focus:border-blue-500"
             />
@@ -139,13 +146,16 @@ const VerifyOtpPage = () => {
           <div>
             <div className="flex items-center justify-between mb-1.5">
               <label className="block text-sm font-bold text-slate-700">Mã OTP (6 chữ số)</label>
-              <span className={`text-xs font-bold ${timeLeft <= 60 ? 'text-rose-500' : 'text-slate-500'}`}>
-                Hết hạn sau: {formatTime(timeLeft)}
+              <span className={`text-xs font-bold ${expiresAt && timeLeft <= 60 ? 'text-rose-500' : 'text-slate-500'}`}>
+                {expiresAt ? `Hết hạn sau: ${formatTime(timeLeft)}` : 'Mã có hiệu lực 5 phút từ lúc gửi'}
               </span>
             </div>
             <input
               type="text"
               maxLength={6}
+              minLength={6}
+              inputMode="numeric"
+              autoComplete="one-time-code"
               required
               value={otp}
               onChange={(e) => setOtp(e.target.value.replace(/[^0-9]/g, ''))}
@@ -156,7 +166,7 @@ const VerifyOtpPage = () => {
 
           <button
             type="submit"
-            disabled={isLoading || timeLeft <= 0}
+            disabled={isLoading || isResending}
             className="w-full py-3.5 px-4 bg-blue-600 hover:bg-blue-700 text-white text-base font-bold rounded-xl shadow-md shadow-blue-500/25 transition-all flex items-center justify-center gap-2 disabled:opacity-50"
           >
             <span>{isLoading ? 'Đang xác thực...' : 'Xác nhận mã OTP'}</span>
@@ -168,11 +178,11 @@ const VerifyOtpPage = () => {
           <button
             type="button"
             onClick={handleResend}
-            disabled={isResending}
+            disabled={isResending || isLoading || resendWait > 0}
             className="inline-flex items-center gap-2 text-sm text-blue-600 hover:text-blue-700 font-bold disabled:opacity-50"
           >
             <RotateCw className={`w-4 h-4 ${isResending ? 'animate-spin' : ''}`} />
-            <span>Chưa nhận được mã? Gửi lại mã mới</span>
+            <span>{resendWait > 0 ? `Gửi lại mã sau ${resendWait} giây` : 'Chưa nhận được mã? Gửi lại mã mới'}</span>
           </button>
         </div>
 

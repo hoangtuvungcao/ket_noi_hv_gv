@@ -29,6 +29,10 @@ const otpCodeSchema = new mongoose.Schema(
       type: String,
       required: true,
     },
+    attempts: {
+      type: Number,
+      default: 0,
+    },
     // loại mục đích: xác thực email hoặc đặt lại mật khẩu
     type: {
       type: String,
@@ -63,6 +67,7 @@ const refreshTokenSchema = new mongoose.Schema(
       type: String,
       required: true,
       index: true,
+      unique: true,
     },
     // thời điểm hết hạn (7 ngày theo quy định mục 3.1)
     expires_at: {

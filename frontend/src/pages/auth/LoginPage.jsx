@@ -46,10 +46,17 @@ const LoginPage = () => {
 
       if (res.success && res.data) {
         login(res.data.user, res.data.accessToken);
-        const origin = location.state?.from?.pathname || '/dashboard';
+        const from = location.state?.from;
+        const origin = from?.pathname?.startsWith('/') && !from.pathname.startsWith('//')
+          ? `${from.pathname}${from.search || ''}${from.hash || ''}`
+          : '/dashboard';
         navigate(origin, { replace: true });
       }
     } catch (err) {
+      if (err.error?.code === 'EMAIL_NOT_VERIFIED') {
+        navigate(`/verify-otp?email=${encodeURIComponent(formData.email.trim())}`, { state: { from: location.state?.from } });
+        return;
+      }
       setErrorMsg(err.error?.message || err.message || 'Email hoặc mật khẩu không chính xác');
     } finally {
       setIsLoading(false);
@@ -75,6 +82,8 @@ const LoginPage = () => {
           </p>
         </div>
 
+        {location.state?.message && <p role="status" className="rounded-xl bg-emerald-50 p-3.5 text-sm text-emerald-700">{location.state.message}</p>}
+
         {errorMsg && (
           <div className="flex items-start gap-3 p-3.5 text-sm text-rose-700 bg-rose-50 border border-rose-200 rounded-xl">
             <AlertCircle className="w-5 h-5 flex-shrink-0 mt-0.5" />
@@ -92,6 +101,7 @@ const LoginPage = () => {
               <input
                 type="email"
                 name="email"
+                autoComplete="email"
                 required
                 value={formData.email}
                 onChange={handleChange}
@@ -115,6 +125,7 @@ const LoginPage = () => {
               <input
                 type={showPassword ? 'text' : 'password'}
                 name="password"
+                autoComplete="current-password"
                 required
                 value={formData.password}
                 onChange={handleChange}

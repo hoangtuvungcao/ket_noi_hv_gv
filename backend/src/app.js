@@ -8,9 +8,21 @@ const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
 const cookieParser = require('cookie-parser');
+const ApiResponse = require('./utils/response.util');
 const routesV1 = require('./routes');
 const { apiRateLimiter } = require('./middlewares/rateLimiter.middleware');
 const { notFoundHandler, errorHandler } = require('./middlewares/error.middleware');
+
+if (process.env.NODE_ENV === 'production') {
+  const accessSecret = process.env.JWT_SECRET || '';
+  const refreshSecret = process.env.JWT_REFRESH_SECRET || '';
+  if (accessSecret.length < 32 || refreshSecret.length < 32 || accessSecret === refreshSecret) {
+    throw new Error('Production cần JWT_SECRET và JWT_REFRESH_SECRET khác nhau, mỗi khóa ít nhất 32 ký tự.');
+  }
+  if (!process.env.CLIENT_URL || new URL(process.env.CLIENT_URL).protocol !== 'https:') {
+    throw new Error('Production cần CLIENT_URL là địa chỉ HTTPS của frontend.');
+  }
+}
 
 const app = express();
 
@@ -19,16 +31,15 @@ app.use(helmet());
 
 // 2. cấu hình cors cho phép frontend gọi api và truyền nhận cookie an toàn
 const clientUrl = process.env.CLIENT_URL || 'http://localhost:5173';
+app.use((req, res, next) => {
+  if (req.headers.origin && req.headers.origin !== clientUrl) {
+    return ApiResponse.error(res, 'nguồn truy cập không được phép', 'CORS_ORIGIN_DENIED', null, 403);
+  }
+  next();
+});
 app.use(
   cors({
-    origin: (origin, callback) => {
-      // cho phép request không có origin (ví dụ như gọi từ postman, mobile app hoặc cùng server)
-      if (!origin) return callback(null, true);
-      if (origin === clientUrl || origin.startsWith('http://localhost:')) {
-        return callback(null, true);
-      }
-      return callback(null, true); // trong môi trường dev mở rộng để tránh chặn nhầm port
-    },
+    origin: clientUrl,
     credentials: true, // bắt buộc bật để trình duyệt gửi kèm httponly cookie
   })
 );

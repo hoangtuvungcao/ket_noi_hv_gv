@@ -5,7 +5,7 @@
  */
 
 import React, { createContext, useContext, useState, useEffect } from 'react';
-import { setAccessToken, setLogoutHandler } from '../services/axiosClient';
+import { setAccessToken, getAccessToken, setLogoutHandler, clearAuthSession, refreshAccessToken } from '../services/axiosClient';
 import { authService } from '../services/auth.service';
 
 const AuthContext = createContext(null);
@@ -16,13 +16,11 @@ export const AuthProvider = ({ children }) => {
 
   // hàm đăng xuất
   const logout = async () => {
+    clearAuthSession();
     try {
       await authService.logout();
     } catch (error) {
       console.warn('lỗi khi gọi api logout:', error);
-    } finally {
-      setAccessToken(null);
-      setUser(null);
     }
   };
 
@@ -39,6 +37,7 @@ export const AuthProvider = ({ children }) => {
 
   // khi ứng dụng khởi chạy lần đầu: tự động thử khôi phục phiên từ refresh token (nằm trong cookie httponly)
   useEffect(() => {
+    let cancelled = false;
     // đăng ký hàm logout callback với axios interceptor
     setLogoutHandler(() => {
       setUser(null);
@@ -46,20 +45,21 @@ export const AuthProvider = ({ children }) => {
 
     const initAuth = async () => {
       try {
-        // thử lấy thông tin người dùng hiện tại nếu cookie refresh còn hạn
+        const restoredToken = await refreshAccessToken();
         const meRes = await authService.getMe();
-        if (meRes.success && meRes.data) {
+        if (!cancelled && restoredToken === getAccessToken() && meRes.success && meRes.data) {
           setUser(meRes.data);
         }
       } catch (error) {
         // chưa đăng nhập hoặc cookie hết hạn, trạng thái vẫn là khách vãng lai
-        setUser(null);
+        if (!cancelled && !getAccessToken()) setUser(null);
       } finally {
-        setIsLoading(false);
+        if (!cancelled) setIsLoading(false);
       }
     };
 
     initAuth();
+    return () => { cancelled = true; };
   }, []);
 
   const value = {

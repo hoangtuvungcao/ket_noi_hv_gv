@@ -8,12 +8,14 @@
 
 const jwt = require('jsonwebtoken');
 const ApiResponse = require('../utils/response.util');
+const User = require('../models/user.model');
+const { isValidObjectId } = require('mongoose');
 
 const authMiddleware = {
   /**
    * xác thực token truy cập (access token)
    */
-  verifyToken: (req, res, next) => {
+  verifyToken: async (req, res, next) => {
     try {
       const authHeader = req.headers.authorization;
       if (!authHeader || !authHeader.startsWith('Bearer ')) {
@@ -29,23 +31,26 @@ const authMiddleware = {
       const token = authHeader.split(' ')[1];
       const secret = process.env.JWT_SECRET || 'jwt_access_secret_key_sprint_1_dev';
 
-      jwt.verify(token, secret, (err, decoded) => {
-        if (err) {
-          return ApiResponse.error(
-            res,
-            'phiên đăng nhập không hợp lệ hoặc đã hết hạn',
-            'TOKEN_EXPIRED',
-            null,
-            401
-          );
-        }
+      const decoded = jwt.verify(token, secret, { algorithms: ['HS256'] });
+      if (!isValidObjectId(decoded.id)) {
+        return ApiResponse.error(res, 'phiên đăng nhập không hợp lệ', 'UNAUTHORIZED', null, 401);
+      }
+      const user = await User.findById(decoded.id);
+      if (!user || user.deleted_at || user.status === 'locked' || !user.email_verified) {
+        return ApiResponse.error(res, 'tài khoản không khả dụng', 'ACCOUNT_UNAVAILABLE', null, 403);
+      }
+      if (decoded.version !== (user.auth_version || 0)) {
+        return ApiResponse.error(res, 'phiên đăng nhập đã bị thu hồi, vui lòng đăng nhập lại', 'SESSION_REVOKED', null, 401);
+      }
 
-        // gắn thông tin giải mã { id, role } vào request để các controller tiếp theo sử dụng
-        req.user = decoded;
-        next();
-      });
+      // Lấy vai trò hiện tại từ DB để thay đổi quyền có hiệu lực ngay.
+      req.user = { id: user.id, role: user.role, version: user.auth_version || 0 };
+      next();
     } catch (error) {
-      return ApiResponse.error(res, 'lỗi xác thực hệ thống', 'AUTH_ERROR', null, 500);
+      if (error instanceof jwt.JsonWebTokenError) {
+        return ApiResponse.error(res, 'phiên đăng nhập không hợp lệ hoặc đã hết hạn', 'TOKEN_EXPIRED', null, 401);
+      }
+      next(error);
     }
   },
 

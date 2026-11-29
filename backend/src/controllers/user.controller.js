@@ -62,6 +62,8 @@ const userController = {
         role: user.role,
         status: user.status,
         email_verified: user.email_verified,
+        fullName: profileData?.full_name || profileData?.name || (user.role === 'admin' ? 'Quản trị viên' : user.email.split('@')[0]),
+        avatar: profileData?.avatar || profileData?.logo || '',
         last_login: user.last_login,
         profile: profileData,
       });

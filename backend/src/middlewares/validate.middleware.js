@@ -1,212 +1,91 @@
-/**
- * middleware kiểm tra tính hợp lệ của dữ liệu đầu vào (joi validation)
- * các thông báo lỗi được viết bằng tiếng việt tự nhiên, thân thiện và rõ ràng
- */
-
+﻿/** Kiểm tra và chuẩn hóa dữ liệu cho các API tài khoản (mục 3.3.a). */
 const Joi = require('joi');
 const ApiResponse = require('../utils/response.util');
 
-const validateSchema = (schema, data, res, next) => {
-  const { error, value } = schema.validate(data, { abortEarly: false, stripUnknown: true });
-  if (!error) {
-    req_body_cleaned = value;
-    return next();
+const email = Joi.string().trim().lowercase().email().required().messages({
+  'string.empty': 'Vui lòng nhập địa chỉ email',
+  'string.email': 'Địa chỉ email không đúng định dạng',
+  'any.required': 'Email là bắt buộc',
+});
+
+// Bcrypt chỉ sử dụng 72 byte đầu tiên; từ chối mật khẩu bị cắt ngầm.
+const password = Joi.string().min(8).custom((value, helpers) => {
+  return Buffer.byteLength(value, 'utf8') <= 72 ? value : helpers.error('password.tooLong');
+}).required().messages({
+  'string.empty': 'Vui lòng nhập mật khẩu',
+  'string.min': 'Mật khẩu cần có ít nhất 8 ký tự',
+  'password.tooLong': 'Mật khẩu không được vượt quá 72 byte UTF-8',
+  'any.required': 'Mật khẩu là bắt buộc',
+});
+
+const validate = (fields) => (req, res, next) => {
+  const { error, value } = Joi.object(fields).validate(req.body, {
+    abortEarly: false,
+    stripUnknown: true,
+  });
+  if (error) {
+    const details = error.details.map((detail) => ({
+      field: detail.path.join('.'),
+      message: detail.message.replace(/['"]/g, ''),
+    }));
+    return ApiResponse.error(res, 'Thông tin chưa hợp lệ, vui lòng kiểm tra lại.', 'VALIDATION_ERROR', details, 400);
   }
-
-  const details = error.details.map((detail) => ({
-    field: detail.path.join('.'),
-    message: detail.message.replace(/['"]/g, ''),
-  }));
-
-  return ApiResponse.error(res, 'Thông tin chưa hợp lệ, vui lòng kiểm tra lại.', 'VALIDATION_ERROR', details, 400);
+  req.body = value;
+  next();
 };
 
-const validateMiddleware = {
-  /**
-   * kiểm tra thông tin đăng ký (gọn gàng, thân thiện)
-   */
-  register: (req, res, next) => {
-    const schema = Joi.object({
-      email: Joi.string().email().required().messages({
-        'string.empty': 'Vui lòng nhập địa chỉ email',
-        'string.email': 'Địa chỉ email không đúng định dạng',
-        'any.required': 'Email là bắt buộc',
-      }),
-      phone: Joi.string()
-        .pattern(/^(0[3|5|7|8|9])[0-9]{8}$/)
-        .required()
-        .messages({
-          'string.empty': 'Vui lòng nhập số điện thoại',
-          'string.pattern.base': 'Số điện thoại không hợp lệ (gồm 10 số, ví dụ 0912345678)',
-          'any.required': 'Số điện thoại là bắt buộc',
-        }),
-      password: Joi.string().min(8).required().messages({
-        'string.empty': 'Vui lòng nhập mật khẩu',
-        'string.min': 'Mật khẩu cần có ít nhất 8 ký tự',
-        'any.required': 'Mật khẩu là bắt buộc',
-      }),
-      role: Joi.string().valid('student', 'tutor', 'center').default('student').messages({
-        'any.only': 'Vai trò không hợp lệ (chỉ chấp nhận: học viên, gia sư, trung tâm)',
-      }),
-      agreeTerms: Joi.boolean().default(true),
-    });
+module.exports = {
+  register: validate({
+    email,
+    phone: Joi.string().trim().pattern(/^0[35789][0-9]{8}$/).required()
 
-    const { error, value } = schema.validate(req.body, { abortEarly: false, stripUnknown: true });
-    if (error) {
-      const details = error.details.map((detail) => ({
-        field: detail.path.join('.'),
-        message: detail.message.replace(/['"]/g, ''),
-      }));
-      return ApiResponse.error(res, 'Thông tin đăng ký chưa hợp lệ', 'VALIDATION_ERROR', details, 400);
-    }
-
-    req.body = value;
-    next();
-  },
-
-  /**
-   * kiểm tra mã otp
-   */
-  verifyOtp: (req, res, next) => {
-    const schema = Joi.object({
-      email: Joi.string().email().required().messages({
-        'string.empty': 'Vui lòng cung cấp email',
-        'string.email': 'Email không hợp lệ',
-        'any.required': 'Email là bắt buộc',
+      .messages({
+        'string.empty': 'Vui lòng nhập số điện thoại',
+        'string.pattern.base': 'Số điện thoại không hợp lệ (gồm 10 số, ví dụ 0912345678)',
+        'any.required': 'Số điện thoại là bắt buộc',
       }),
-      otp: Joi.string().length(6).pattern(/^[0-9]+$/).required().messages({
-        'string.empty': 'Vui lòng nhập mã OTP',
-        'string.length': 'Mã OTP gồm đúng 6 chữ số',
-        'string.pattern.base': 'Mã OTP chỉ gồm các chữ số',
-        'any.required': 'Mã OTP là bắt buộc',
-      }),
-    });
-
-    const { error, value } = schema.validate(req.body, { abortEarly: false, stripUnknown: true });
-    if (error) {
-      return ApiResponse.error(res, error.details[0].message.replace(/['"]/g, ''), 'VALIDATION_ERROR', null, 400);
-    }
-    req.body = value;
-    next();
-  },
-
-  /**
-   * gửi lại mã otp
-   */
-  resendOtp: (req, res, next) => {
-    const schema = Joi.object({
-      email: Joi.string().email().required().messages({
-        'string.empty': 'Vui lòng cung cấp email',
-        'string.email': 'Email không hợp lệ',
-        'any.required': 'Email là bắt buộc',
-      }),
-    });
-
-    const { error, value } = schema.validate(req.body, { abortEarly: false, stripUnknown: true });
-    if (error) {
-      return ApiResponse.error(res, error.details[0].message.replace(/['"]/g, ''), 'VALIDATION_ERROR', null, 400);
-    }
-    req.body = value;
-    next();
-  },
-
-  /**
-   * kiểm tra đăng nhập
-   */
-  login: (req, res, next) => {
-    const schema = Joi.object({
-      email: Joi.string().email().required().messages({
-        'string.empty': 'Vui lòng nhập email',
-        'string.email': 'Email không đúng định dạng',
-        'any.required': 'Email là bắt buộc',
-      }),
-      password: Joi.string().required().messages({
-        'string.empty': 'Vui lòng nhập mật khẩu',
-        'any.required': 'Mật khẩu là bắt buộc',
-      }),
-    });
-
-    const { error, value } = schema.validate(req.body, { abortEarly: false, stripUnknown: true });
-    if (error) {
-      return ApiResponse.error(res, error.details[0].message.replace(/['"]/g, ''), 'VALIDATION_ERROR', null, 400);
-    }
-    req.body = value;
-    next();
-  },
-
-  /**
-   * yêu cầu quên mật khẩu
-   */
-  forgotPassword: (req, res, next) => {
-    const schema = Joi.object({
-      email: Joi.string().email().required().messages({
-        'string.empty': 'Vui lòng nhập email',
-        'string.email': 'Email không hợp lệ',
-        'any.required': 'Email là bắt buộc',
-      }),
-    });
-
-    const { error, value } = schema.validate(req.body, { abortEarly: false, stripUnknown: true });
-    if (error) {
-      return ApiResponse.error(res, error.details[0].message.replace(/['"]/g, ''), 'VALIDATION_ERROR', null, 400);
-    }
-    req.body = value;
-    next();
-  },
-
-  /**
-   * đặt lại mật khẩu bằng mã otp
-   */
-  resetPassword: (req, res, next) => {
-    const schema = Joi.object({
-      email: Joi.string().email().required().messages({
-        'string.empty': 'Vui lòng nhập email',
-        'string.email': 'Email không hợp lệ',
-        'any.required': 'Email là bắt buộc',
-      }),
-      otp: Joi.string().length(6).required().messages({
-        'string.empty': 'Vui lòng nhập mã OTP',
-        'string.length': 'Mã OTP gồm 6 chữ số',
-        'any.required': 'Mã OTP là bắt buộc',
-      }),
-      newPassword: Joi.string().min(8).required().messages({
-        'string.empty': 'Vui lòng nhập mật khẩu mới',
-        'string.min': 'Mật khẩu mới phải từ 8 ký tự trở lên',
-        'any.required': 'Mật khẩu mới là bắt buộc',
-      }),
-    });
-
-    const { error, value } = schema.validate(req.body, { abortEarly: false, stripUnknown: true });
-    if (error) {
-      return ApiResponse.error(res, error.details[0].message.replace(/['"]/g, ''), 'VALIDATION_ERROR', null, 400);
-    }
-    req.body = value;
-    next();
-  },
-
-  /**
-   * đổi mật khẩu
-   */
-  changePassword: (req, res, next) => {
-    const schema = Joi.object({
-      oldPassword: Joi.string().required().messages({
-        'string.empty': 'Vui lòng nhập mật khẩu hiện tại',
-        'any.required': 'Mật khẩu hiện tại là bắt buộc',
-      }),
-      newPassword: Joi.string().min(8).required().messages({
-        'string.empty': 'Vui lòng nhập mật khẩu mới',
-        'string.min': 'Mật khẩu mới phải từ 8 ký tự trở lên',
-        'any.required': 'Mật khẩu mới là bắt buộc',
-      }),
-    });
-
-    const { error, value } = schema.validate(req.body, { abortEarly: false, stripUnknown: true });
-    if (error) {
-      return ApiResponse.error(res, error.details[0].message.replace(/['"]/g, ''), 'VALIDATION_ERROR', null, 400);
-    }
-    req.body = value;
-    next();
-  },
+    password,
+    role: Joi.string().valid('student', 'tutor', 'center').required().messages({
+      'any.only': 'Vai trò không hợp lệ (chỉ chấp nhận: học viên, gia sư, trung tâm)',
+      'any.required': 'Vui lòng chọn vai trò',
+    }),
+    agreeTerms: Joi.boolean().strict().valid(true).required().messages({
+      'any.only': 'Bạn cần đồng ý điều khoản và việc xử lý dữ liệu cá nhân',
+      'any.required': 'Bạn cần đồng ý điều khoản và việc xử lý dữ liệu cá nhân',
+    }),
+  }),
+  verifyOtp: validate({
+    email,
+    otp: Joi.string().pattern(/^[0-9]{6}$/).required().messages({
+      'string.empty': 'Vui lòng nhập mã OTP',
+      'string.pattern.base': 'Mã OTP gồm đúng 6 chữ số',
+      'any.required': 'Mã OTP là bắt buộc',
+    }),
+  }),
+  resendOtp: validate({ email }),
+  login: validate({
+    email,
+    password: Joi.string().required().messages({
+      'string.empty': 'Vui lòng nhập mật khẩu',
+      'any.required': 'Mật khẩu là bắt buộc',
+    }),
+  }),
+  forgotPassword: validate({ email }),
+  resetPassword: validate({
+    token: Joi.string().pattern(/^[a-f0-9]{64}$/).required().messages({
+      'string.pattern.base': 'Liên kết đặt lại mật khẩu không hợp lệ',
+      'string.empty': 'Vui lòng mở liên kết đặt lại mật khẩu trong email',
+      'any.required': 'Thiếu token đặt lại mật khẩu',
+    }),
+    newPassword: password,
+  }),
+  changePassword: validate({
+    oldPassword: Joi.string().required().messages({
+      'string.empty': 'Vui lòng nhập mật khẩu hiện tại',
+      'any.required': 'Mật khẩu hiện tại là bắt buộc',
+    }),
+    newPassword: password.invalid(Joi.ref('oldPassword')).messages({
+      'any.invalid': 'Mật khẩu mới phải khác mật khẩu hiện tại',
+    }),
+  }),
 };
-
-module.exports = validateMiddleware;

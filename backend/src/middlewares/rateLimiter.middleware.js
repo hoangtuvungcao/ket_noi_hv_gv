@@ -8,11 +8,11 @@ const ApiResponse = require('../utils/response.util');
 
 /**
  * giới hạn tần suất cho các chức năng nhạy cảm như đăng nhập, đăng ký, gửi mã otp
- * cho phép tối đa 30 yêu cầu trong vòng 15 phút từ cùng một địa chỉ ip
+ * cho phép tối đa 60 yêu cầu trong vòng 15 phút từ cùng một địa chỉ ip
  */
 const authRateLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 phút
-  max: 30, // tối đa 30 lần gọi
+  max: 60,
   standardHeaders: true,
   legacyHeaders: false,
   handler: (req, res) => {
@@ -24,6 +24,18 @@ const authRateLimiter = rateLimit({
       429
     );
   },
+});
+
+// Giới hạn gửi email theo tài khoản, áp dụng đồng thời với giới hạn theo IP.
+const otpRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 5,
+  keyGenerator: (req) => req.body.email,
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler: (req, res) => ApiResponse.error(res,
+    'bạn đã yêu cầu gửi email quá nhiều lần, vui lòng thử lại sau 15 phút',
+    'TOO_MANY_EMAILS', null, 429),
 });
 
 /**
@@ -47,6 +59,7 @@ const apiRateLimiter = rateLimit({
 
 module.exports = {
   authRateLimiter,
+  otpRateLimiter,
   apiRateLimiter,
 };
 

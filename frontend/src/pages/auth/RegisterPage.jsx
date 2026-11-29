@@ -35,6 +35,7 @@ const RegisterPage = () => {
   const [isLoading, setIsLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [fieldErrors, setFieldErrors] = useState({});
+  const [agreeTerms, setAgreeTerms] = useState(false);
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -50,8 +51,15 @@ const RegisterPage = () => {
     setErrorMsg('');
     setFieldErrors({});
 
-    if (formData.password.length < 8) {
-      setFieldErrors({ password: 'Mật khẩu cần tối thiểu 8 ký tự' });
+    const phone = formData.phone.replace(/\s/g, '');
+    const errors = {};
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email.trim())) errors.email = 'Địa chỉ email không đúng định dạng';
+    if (!/^0[35789][0-9]{8}$/.test(phone)) errors.phone = 'Số điện thoại gồm 10 số, bắt đầu bằng 03, 05, 07, 08 hoặc 09';
+    if (formData.password.length < 8) errors.password = 'Mật khẩu cần tối thiểu 8 ký tự';
+    if (new TextEncoder().encode(formData.password).length > 72) errors.password = 'Mật khẩu tối đa 72 byte; ký tự có dấu và biểu tượng có thể chiếm nhiều byte';
+    if (!agreeTerms) errors.agreeTerms = 'Vui lòng đồng ý với điều khoản để đăng ký';
+    if (Object.keys(errors).length) {
+      setFieldErrors(errors);
       return;
     }
 
@@ -60,22 +68,26 @@ const RegisterPage = () => {
     try {
       const res = await authService.register({
         email: formData.email.trim(),
-        phone: formData.phone.trim(),
+        phone,
         password: formData.password,
         role,
-        agreeTerms: true,
+        agreeTerms,
       });
 
       if (res.success) {
-        navigate(`/verify-otp?email=${encodeURIComponent(formData.email.trim())}`);
+        navigate(`/verify-otp?email=${encodeURIComponent(formData.email.trim())}`, {
+          state: { expiresAt: res.data?.expiresAt, codeSent: true },
+        });
       }
     } catch (err) {
-      if (err.error?.details) {
+      if (Array.isArray(err.error?.details)) {
         const errorsObj = {};
         err.error.details.forEach((item) => {
           errorsObj[item.field] = item.message;
         });
         setFieldErrors(errorsObj);
+      } else if (err.error?.code === 'EMAIL_ALREADY_EXISTS' || err.error?.code === 'PHONE_ALREADY_EXISTS') {
+        setFieldErrors({ [err.error.code === 'EMAIL_ALREADY_EXISTS' ? 'email' : 'phone']: err.error.message });
       } else {
         setErrorMsg(err.error?.message || err.message || 'Đăng ký không thành công, vui lòng thử lại');
       }
@@ -167,6 +179,7 @@ const RegisterPage = () => {
               <input
                 type="email"
                 name="email"
+                autoComplete="email"
                 required
                 value={formData.email}
                 onChange={handleChange}
@@ -188,6 +201,7 @@ const RegisterPage = () => {
               <input
                 type="tel"
                 name="phone"
+                autoComplete="tel"
                 required
                 value={formData.phone}
                 onChange={handleChange}
@@ -209,6 +223,9 @@ const RegisterPage = () => {
               <input
                 type={showPassword ? 'text' : 'password'}
                 name="password"
+                autoComplete="new-password"
+                minLength={8}
+                maxLength={72}
                 required
                 value={formData.password}
                 onChange={handleChange}
@@ -228,6 +245,17 @@ const RegisterPage = () => {
             {fieldErrors.password && <p className="text-rose-500 text-xs mt-1.5">{fieldErrors.password}</p>}
           </div>
 
+          <label className="flex items-start gap-3 text-sm text-slate-700">
+            <input type="checkbox" checked={agreeTerms} onChange={(event) => { setAgreeTerms(event.target.checked); setFieldErrors((prev) => ({ ...prev, agreeTerms: '' })); }} required className="mt-1 h-4 w-4 shrink-0 rounded border-slate-300 text-blue-600" />
+            <span>Tôi đã đọc và đồng ý với điều khoản sử dụng và việc xử lý thông tin cá nhân được mô tả bên dưới.</span>
+          </label>
+          {fieldErrors.agreeTerms && <p className="text-xs text-rose-500">{fieldErrors.agreeTerms}</p>}
+          <details className="rounded-xl border border-slate-200 p-3 text-xs leading-relaxed text-slate-600">
+            <summary className="cursor-pointer font-semibold text-blue-600">Điều khoản sử dụng và quyền riêng tư</summary>
+            <p className="mt-2">Bạn cung cấp thông tin chính xác và sử dụng tài khoản để kết nối học tập, giảng dạy hoặc tuyển dụng giáo viên. Không chia sẻ tài khoản, đăng nội dung giả mạo hoặc sử dụng thông tin của người khác khi chưa được phép.</p>
+            <p className="mt-2">Email và số điện thoại được dùng để quản lý tài khoản, xác thực và hỗ trợ kết nối. Thông tin liên hệ được bảo vệ và chỉ mở cho đối tác khi hai bên xác nhận nhận lớp. Bạn có thể liên hệ bộ phận hỗ trợ để yêu cầu cập nhật hoặc xóa dữ liệu cá nhân.</p>
+          </details>
+
           <button
             type="submit"
             disabled={isLoading}
@@ -237,11 +265,6 @@ const RegisterPage = () => {
             {!isLoading && <ArrowRight className="w-5 h-5" />}
           </button>
 
-          <p className="text-xs text-center text-slate-500 leading-normal pt-1">
-            Bằng việc nhấn Đăng ký, bạn đồng ý với{' '}
-            <a href="#" className="text-blue-600 font-semibold hover:underline">Điều khoản dịch vụ</a> và{' '}
-            <a href="#" className="text-blue-600 font-semibold hover:underline">Chính sách bảo mật</a> của Gia Sư Việt.
-          </p>
         </form>
 
         <p className="text-center text-sm text-slate-600 pt-3 border-t border-slate-100">

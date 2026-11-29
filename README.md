@@ -107,7 +107,7 @@ ket_noi_hv_gv/
 ## 📅 5. Lộ trình phát triển dự án (Agile Scrum)
 
 * [x] **Sprint 1 (Tuần 1-2):** Chuẩn bị, Thiết kế ERD (16 Models), API Contract RESTful `/api/v1`, Khởi tạo Express, Kết nối DB, React + Vite + Tailwind, axiosClient có cơ chế Refresh Token, Nhận diện thương hiệu Gia Sư Việt. *(Đã hoàn thành 100%)*
-* [x] **Sprint 2 (Tuần 1-2):** Hoàn thiện Core Auth (US01, US02): Đăng ký 3 vai trò, Xác thực OTP email, Đăng nhập JWT + Cookie HttpOnly, Quên mật khẩu, Bảng điều khiển người dùng. *(Đã hoàn thành)*
+* [x] **Sprint 2 (trong Tuần 1–3 theo mục 10.4):** Core Auth (US01, US02): đăng ký 3 vai trò, OTP email, JWT + refresh cookie, đặt lại mật khẩu qua liên kết email, đổi mật khẩu, đăng xuất mọi thiết bị, bảo vệ phiên và phân quyền. Xem phạm vi, kiểm thử và các bước nghiệm thu còn lại trong [SPRINT_2.md](SPRINT_2.md).
 * [ ] **Sprint 3 (Tuần 3):** Hồ sơ & Kiểm duyệt (US03, US04): Form hồ sơ HV/GS/TT, tải giấy tờ CCCD/bằng cấp qua Multer vào kho riêng tư, trang Admin duyệt hồ sơ và cấp huy hiệu xác thực.
 * [ ] **Sprint 4 (Tuần 4):** Đăng tin & Tìm kiếm (US05, US06, US09, US10): Đăng yêu cầu tìm gia sư, bộ lọc tìm kiếm theo môn/giá/khu vực, duyệt tin đăng.
 * [ ] **Sprint 5 (Tuần 5):** Kết nối lớp học (US07, US08, US12): Ứng tuyển, chấp nhận ứng viên, mở thông tin liên hệ, thuật toán gợi ý gia sư phù hợp.
@@ -118,3 +118,5 @@ ket_noi_hv_gv/
 
 ## 📄 6. Tài liệu nghiệm thu chi tiết
 Xem chi tiết đầy đủ về sơ đồ quan hệ thực thể (Mermaid ERD), bảng mã danh mục API và kiến trúc bảo mật tại file [`SPRINT_1.md`](SPRINT_1.md).
+
+Các thay đổi tài khoản và bảo mật hiện tại được mô tả trong [SPRINT_2.md](SPRINT_2.md). Chạy `npm run test:backend` để kiểm thử API trên một database MongoDB riêng, tự dọn sau khi chạy. Trên PowerShell chặn `npm.ps1`, dùng `npm.cmd`.

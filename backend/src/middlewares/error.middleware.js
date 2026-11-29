@@ -24,6 +24,12 @@ const notFoundHandler = (req, res, next) => {
  * bộ bắt lỗi tập trung (global error handler) cho toàn bộ ứng dụng express
  */
 const errorHandler = (err, req, res, next) => {
+  // Unique indexes là lớp kiểm tra cuối cùng nếu hai đăng ký xảy ra đồng thời.
+  if (err.code === 11000) {
+    const field = Object.keys(err.keyPattern || err.keyValue || {})[0];
+    const code = field === 'phone' ? 'PHONE_ALREADY_EXISTS' : 'EMAIL_ALREADY_EXISTS';
+    return ApiResponse.error(res, 'Email hoặc số điện thoại này đã được sử dụng', code, null, 409);
+  }
   console.error('lỗi máy chủ chưa được xử lý (unhandled error):', err);
 
   const statusCode = err.statusCode || 500;

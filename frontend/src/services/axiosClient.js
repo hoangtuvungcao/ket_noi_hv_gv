@@ -1,156 +1,106 @@
-/**
- * cấu hình axios client dùng chung cho toàn bộ dự án
- * tuân thủ chặt chẽ đặc tả kết nối mục 3.1:
- * - baseURL lấy từ biến môi trường VITE_API_URL
- * - withCredentials: true (cho phép gửi nhận cookie httponly refresh token)
- * - request interceptor: tự động đính kèm access token vào header Authorization
- * - response interceptor: khi nhận lỗi 401 tự động gọi /auth/refresh để lấy token mới và gửi lại request cũ
- */
-
 import axios from 'axios';
 
-// lấy địa chỉ api từ biến môi trường vite hoặc fallback về cổng 5000 local
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api/v1';
-
-// biến lưu trữ access token trong bộ nhớ ram (memory) theo tiêu chuẩn bảo mật tầng 1 (không lưu localStorage)
+const API_BASE_URL = import.meta.env?.VITE_API_URL || 'http://localhost:5000/api/v1';
 let memoryAccessToken = null;
+let sessionVersion = 0;
 let logoutCallback = null;
+let refreshPromise = null;
 
 export const setAccessToken = (token) => {
   memoryAccessToken = token;
+  sessionVersion += 1;
+  refreshPromise = null;
 };
 
-export const getAccessToken = () => {
-  return memoryAccessToken;
+export const getAccessToken = () => memoryAccessToken;
+export const setLogoutHandler = (callback) => { logoutCallback = callback; };
+
+export const clearAuthSession = () => {
+  setAccessToken(null);
+  logoutCallback?.();
 };
 
-export const setLogoutHandler = (callback) => {
-  logoutCallback = callback;
+const normalizeError = (error) => error.response?.data || (error.error ? error : {
+  success: false,
+  error: {
+    code: error.response ? 'UNKNOWN_ERROR' : 'NETWORK_ERROR',
+    message: error.response
+      ? 'Đã có lỗi xảy ra từ máy chủ, vui lòng thử lại.'
+      : 'Không thể kết nối tới máy chủ, vui lòng kiểm tra kết nối mạng.',
+  },
+});
+
+// Cả khôi phục phiên và các request đồng thời đều dùng chung một lần refresh.
+export const refreshAccessToken = () => {
+  if (refreshPromise) return refreshPromise;
+  const version = sessionVersion;
+  const pending = axios.post(`${API_BASE_URL}/auth/refresh`, {}, { withCredentials: true })
+    .then((response) => {
+      const token = response.data?.data?.accessToken;
+      if (!token) throw { error: { code: 'INVALID_REFRESH_RESPONSE', message: 'Phiên đăng nhập không hợp lệ.' } };
+      // Không cho một phản hồi cũ khôi phục phiên sau khi người dùng đã đăng xuất.
+      if (version !== sessionVersion) {
+        throw { error: { code: 'SESSION_CHANGED', message: 'Phiên đăng nhập đã kết thúc.' } };
+      }
+      memoryAccessToken = token;
+      return token;
+    })
+    .catch((error) => {
+      if (version === sessionVersion) clearAuthSession();
+      throw normalizeError(error);
+    })
+    .finally(() => {
+      if (refreshPromise === pending) refreshPromise = null;
+    });
+  refreshPromise = pending;
+  return pending;
 };
 
 const axiosClient = axios.create({
   baseURL: API_BASE_URL,
-  withCredentials: true, // gửi cookie httponly kèm theo mọi request
-  headers: {
-    'Content-Type': 'application/json',
-  },
+  withCredentials: true,
+  headers: { 'Content-Type': 'application/json' },
 });
 
-// hàng đợi lưu trữ các yêu cầu bị tạm dừng trong khi đang làm mới token
-let isRefreshing = false;
-let failedQueue = [];
+axiosClient.interceptors.request.use((config) => {
+  config._sessionVersion = sessionVersion;
+  if (memoryAccessToken) config.headers.Authorization = `Bearer ${memoryAccessToken}`;
+  else delete config.headers.Authorization;
+  return config;
+});
 
-const processQueue = (error, token = null) => {
-  failedQueue.forEach((prom) => {
-    if (error) {
-      prom.reject(error);
-    } else {
-      prom.resolve(token);
-    }
-  });
-  failedQueue = [];
-};
-
-/**
- * bộ chặn yêu cầu (request interceptor): tự động gắn token truy cập vào header
- */
-axiosClient.interceptors.request.use(
-  (config) => {
-    if (memoryAccessToken) {
-      config.headers.Authorization = `Bearer ${memoryAccessToken}`;
-    }
-    return config;
-  },
-  (error) => {
-    return Promise.reject(error);
-  }
-);
-
-/**
- * bộ chặn phản hồi (response interceptor): tự động xử lý khi access token hết hạn (mã lỗi 401)
- */
 axiosClient.interceptors.response.use(
-  (response) => {
-    return response.data; // trả về trực tiếp dữ liệu { success, message, data }
-  },
+  (response) => response.data,
   async (error) => {
-    const originalRequest = error.config;
+    const request = error.config;
+    const path = request?.url?.split('?')[0] || '';
+    const publicAuth = path.includes('/auth/') && !['/auth/change-password', '/auth/logout-all'].includes(path);
 
-    // nếu không phải lỗi từ server phản hồi (ví dụ lỗi mạng mất kết nối)
-    if (!error.response) {
-      return Promise.reject({
-        success: false,
-        error: {
-          code: 'NETWORK_ERROR',
-          message: 'không thể kết nối tới máy chủ, vui lòng kiểm tra kết nối mạng',
-        },
-      });
+    if (error.response?.status === 401 && request && !publicAuth && request._sessionVersion !== sessionVersion) {
+      return Promise.reject({ success: false, error: { code: 'SESSION_CHANGED', message: 'Phiên đăng nhập đã thay đổi.' } });
     }
 
-    // kiểm tra nếu nhận mã lỗi 401 và không phải là request đăng nhập/refresh
-    if (
-      error.response.status === 401 &&
-      !originalRequest._retry &&
-      !originalRequest.url.includes('/auth/login') &&
-      !originalRequest.url.includes('/auth/refresh')
-    ) {
-      if (isRefreshing) {
-        // nếu đang trong quá trình refresh token, đưa request vào hàng đợi
-        return new Promise((resolve, reject) => {
-          failedQueue.push({ resolve, reject });
-        })
-          .then((token) => {
-            originalRequest.headers.Authorization = `Bearer ${token}`;
-            return axiosClient(originalRequest);
-          })
-          .catch((err) => Promise.reject(err));
-      }
-
-      originalRequest._retry = true;
-      isRefreshing = true;
-
+    if (error.response?.status === 401 && request && !publicAuth && !request._retry) {
+      request._retry = true;
       try {
-        // gọi api refresh token (sử dụng cookie httponly)
-        const refreshResponse = await axios.post(
-          `${API_BASE_URL}/auth/refresh`,
-          {},
-          { withCredentials: true }
-        );
-
-        const newAccessToken = refreshResponse.data?.data?.accessToken;
-        if (newAccessToken) {
-          setAccessToken(newAccessToken);
-          processQueue(null, newAccessToken);
-
-          // gắn token mới vào request ban đầu và thực hiện lại
-          originalRequest.headers.Authorization = `Bearer ${newAccessToken}`;
-          return axiosClient(originalRequest);
+        // Một request cũ có thể trả 401 sau khi request khác đã refresh xong.
+        const sentToken = request.headers?.Authorization;
+        const token = memoryAccessToken && sentToken !== `Bearer ${memoryAccessToken}`
+          ? memoryAccessToken
+          : await refreshAccessToken();
+        if (request._sessionVersion !== sessionVersion) {
+          throw { error: { code: 'SESSION_CHANGED', message: 'Phiên đăng nhập đã thay đổi.' } };
         }
+        request.headers.Authorization = `Bearer ${token}`;
+        return axiosClient(request);
       } catch (refreshError) {
-        // nếu refresh token cũng thất bại (hết hạn 7 ngày hoặc bị thu hồi), tiến hành đăng xuất
-        processQueue(refreshError, null);
-        setAccessToken(null);
-        if (logoutCallback) {
-          logoutCallback();
-        }
-        return Promise.reject(refreshError);
-      } finally {
-        isRefreshing = false;
+        return Promise.reject(normalizeError(refreshError));
       }
     }
 
-    // chuẩn hóa lỗi trả về cho các component gọi api dễ dàng hiển thị thông báo
-    const errorData = error.response?.data || {
-      success: false,
-      error: {
-        code: 'UNKNOWN_ERROR',
-        message: 'đã có lỗi xảy ra từ máy chủ',
-      },
-    };
-
-    return Promise.reject(errorData);
+    if (error.response?.status === 401 && request?._retry && !publicAuth) clearAuthSession();
+    return Promise.reject(normalizeError(error));
   }
 );
 
 export default axiosClient;
-

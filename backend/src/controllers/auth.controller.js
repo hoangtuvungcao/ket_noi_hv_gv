@@ -1,515 +1,315 @@
-/**
- * bộ điều khiển xác thực người dùng (auth controller)
- * hiện thực toàn bộ các nghiệp vụ US01, US02 theo danh mục api 3.3.a:
- * - đăng ký và gửi mã otp xác thực email
- * - xác thực mã otp, gửi lại otp
- * - đăng nhập, cấp access token (15m) và refresh token (7d) qua httponly cookie
- * - tự động làm mới access token
- * - đăng xuất, thu hồi cookie và phiên đăng nhập
- * - quên mật khẩu, đặt lại mật khẩu bằng mã otp, đổi mật khẩu
- */
-
+/** Luồng tài khoản US01, US02: OTP, JWT và quản lý phiên đăng nhập. */
 const jwt = require('jsonwebtoken');
 const crypto = require('crypto');
-const {
-  User,
-  StudentProfile,
-  TutorProfile,
-  Center,
-  OtpCode,
-  RefreshToken,
-} = require('../models');
+const { User, StudentProfile, TutorProfile, Center, OtpCode, RefreshToken } = require('../models');
 const ApiResponse = require('../utils/response.util');
-const { sendOtpEmail } = require('../utils/email.util');
+const { sendOtpEmail, sendPasswordResetEmail } = require('../utils/email.util');
+const {
+  hashToken, OTP_TTL_MS, RESET_TOKEN_TTL_MS, MAX_OTP_ATTEMPTS, OTP_COOLDOWN_MS,
+} = require('../utils/auth.util');
 
-// thời gian sống của token theo đặc tả kiến trúc mục 3.1
-const ACCESS_TOKEN_EXPIRY = '15m'; // 15 phút
-const REFRESH_TOKEN_EXPIRY_DAYS = 7; // 7 ngày
+const REFRESH_TOKEN_EXPIRY_DAYS = 7;
+const LOGIN_LOCK_MS = 15 * 60 * 1000;
+const forgotPasswordMessage = 'Nếu email tồn tại trong hệ thống, bạn sẽ nhận được liên kết đặt lại mật khẩu.';
 
-/**
- * tạo chuỗi access token jwt chứa id và role của người dùng
- */
-const generateAccessToken = (user) => {
-  const secret = process.env.JWT_SECRET || 'jwt_access_secret_key_sprint_1_dev';
-  return jwt.sign(
-    {
-      id: user._id || user.id,
-      role: user.role,
-    },
-    secret,
-    { expiresIn: ACCESS_TOKEN_EXPIRY }
-  );
-};
+const generateAccessToken = (user) => jwt.sign(
+  { id: user._id, role: user.role, version: user.auth_version || 0 },
+  process.env.JWT_SECRET || 'jwt_access_secret_key_sprint_1_dev',
+  { expiresIn: '15m', algorithm: 'HS256' }
+);
 
-/**
- * tạo chuỗi refresh token jwt chứa id người dùng
- */
-const generateRefreshToken = (user) => {
-  const secret = process.env.JWT_REFRESH_SECRET || 'jwt_refresh_secret_key_sprint_1_dev';
-  return jwt.sign(
-    {
-      id: user._id || user.id,
-    },
-    secret,
-    { expiresIn: `${REFRESH_TOKEN_EXPIRY_DAYS}d` }
-  );
-};
+const generateRefreshToken = (user) => jwt.sign(
+  { id: user._id, version: user.auth_version || 0 },
+  process.env.JWT_REFRESH_SECRET || 'jwt_refresh_secret_key_sprint_1_dev',
+  { expiresIn: `${REFRESH_TOKEN_EXPIRY_DAYS}d`, jwtid: crypto.randomUUID(), algorithm: 'HS256' }
+);
 
-/**
- * sinh ngẫu nhiên mã số otp gồm 6 chữ số
- */
-const generateOtpCode = () => {
-  return Math.floor(100000 + Math.random() * 900000).toString();
-};
+const cookieOptions = () => ({
+  httpOnly: true,
+  secure: process.env.NODE_ENV === 'production',
+  sameSite: process.env.NODE_ENV === 'production' ? 'strict' : 'lax',
+  path: '/',
+});
 
-/**
- * thiết lập cookie httponly cho refresh token để ngăn chặn xss
- */
-const setRefreshTokenCookie = (res, token) => {
-  const isProduction = process.env.NODE_ENV === 'production';
-  res.cookie('refreshToken', token, {
-    httpOnly: true, // chặn javascript truy cập trực tiếp từ document.cookie
-    secure: isProduction, // chỉ gửi qua https khi ở môi trường production
-    sameSite: isProduction ? 'strict' : 'lax', // chống csrf
-    maxAge: REFRESH_TOKEN_EXPIRY_DAYS * 24 * 60 * 60 * 1000, // 7 ngày tính theo milliseconds
-    path: '/',
+const saveEmailOtp = async (user) => {
+  const otp = crypto.randomInt(100000, 1000000).toString();
+  const expiresAt = new Date(Date.now() + OTP_TTL_MS);
+  await OtpCode.deleteMany({ email: user.email, type: 'verify_email' });
+  await OtpCode.create({
+    user_id: user._id,
+    email: user.email,
+    otp_hash: hashToken(otp),
+    type: 'verify_email',
+    expires_at: expiresAt,
   });
+  await sendOtpEmail(user.email, otp, 'verify_email');
+  return expiresAt;
 };
+
+const accountUnavailable = (user) => !user || Boolean(user.deleted_at) || user.status === 'locked';
 
 const authController = {
-  /**
-   * 1. ĐĂNG KÝ TÀI KHOẢN (POST /auth/register)
-   * tạo tài khoản trạng thái pending, sinh mã otp gửi qua email để kích hoạt
-   */
   register: async (req, res, next) => {
     try {
       const { email, phone, password, role } = req.body;
-
-      // kiểm tra email đã được đăng ký trước đó chưa
-      const existingEmail = await User.findOne({ email: email.toLowerCase() });
-      if (existingEmail) {
-        return ApiResponse.error(res, 'địa chỉ email này đã được sử dụng', 'EMAIL_ALREADY_EXISTS', null, 409);
+      if (await User.findOne({ email })) {
+        return ApiResponse.error(res, 'Địa chỉ email này đã được sử dụng.', 'EMAIL_ALREADY_EXISTS', null, 409);
+      }
+      if (await User.findOne({ phone })) {
+        return ApiResponse.error(res, 'Số điện thoại này đã được sử dụng.', 'PHONE_ALREADY_EXISTS', null, 409);
       }
 
-      // kiểm tra số điện thoại đã được đăng ký chưa
-      if (phone) {
-        const existingPhone = await User.findOne({ phone });
-        if (existingPhone) {
-          return ApiResponse.error(res, 'số điện thoại này đã được sử dụng', 'PHONE_ALREADY_EXISTS', null, 409);
-        }
+      const user = await User.create({ email, phone, password_hash: password, role, status: 'pending' });
+      if (role === 'student') await StudentProfile.create({ user_id: user._id });
+      else if (role === 'tutor') await TutorProfile.create({ user_id: user._id });
+      else if (role === 'center') {
+        await Center.create({ user_id: user._id, name: `Trung tâm ${email.split('@')[0]}`, phone });
       }
 
-      // tạo bản ghi người dùng mới (mật khẩu sẽ được middleware pre-save tự động băm bcrypt)
-      const newUser = new User({
-        email: email.toLowerCase(),
-        password_hash: password,
-        phone,
-        role,
-        status: 'pending',
-        email_verified: false,
-      });
-
-      await newUser.save();
-
-      // tự động khởi tạo bản ghi hồ sơ tương ứng theo vai trò để sẵn sàng sử dụng
-      if (role === 'student') {
-        await StudentProfile.create({ user_id: newUser._id });
-      } else if (role === 'tutor') {
-        await TutorProfile.create({ user_id: newUser._id });
-      } else if (role === 'center') {
-        await Center.create({
-          user_id: newUser._id,
-          name: `Trung tâm ${email.split('@')[0]}`,
-          phone,
-        });
-      }
-
-      // sinh mã otp 6 chữ số và lưu vào cơ sở dữ liệu (thời hạn 5 phút)
-      const otp = generateOtpCode();
-      const expiresAt = new Date(Date.now() + 5 * 60 * 1000);
-
-      // xóa các mã otp cũ của email này nếu có
-      await OtpCode.deleteMany({ email: email.toLowerCase(), type: 'verify_email' });
-
-      await OtpCode.create({
-        user_id: newUser._id,
-        email: email.toLowerCase(),
-        otp_hash: otp, // có thể băm nếu muốn bảo mật cao hơn
-        type: 'verify_email',
-        expires_at: expiresAt,
-      });
-
-      // gửi email chứa mã xác nhận otp
-      await sendOtpEmail(email.toLowerCase(), otp, 'verify_email');
-
-      return ApiResponse.success(
-        res,
-        'đăng ký tài khoản thành công! vui lòng kiểm tra email để lấy mã xác thực',
-        {
-          userId: newUser._id,
-          status: newUser.status,
-        },
-        201
-      );
+      const expiresAt = await saveEmailOtp(user);
+      return ApiResponse.success(res, 'Đăng ký thành công! Vui lòng kiểm tra email để lấy mã xác thực.', {
+        userId: user._id, status: user.status, expiresAt,
+      }, 201);
     } catch (error) {
+      if (error.code === 11000) {
+        const phoneDuplicate = Boolean(error.keyPattern?.phone);
+        return ApiResponse.error(res, phoneDuplicate ? 'Số điện thoại này đã được sử dụng.' : 'Địa chỉ email này đã được sử dụng.',
+          phoneDuplicate ? 'PHONE_ALREADY_EXISTS' : 'EMAIL_ALREADY_EXISTS', null, 409);
+      }
       next(error);
     }
   },
 
-  /**
-   * 2. XÁC THỰC MÃ OTP (POST /auth/verify-otp)
-   * kích hoạt tài khoản khi người dùng nhập đúng mã otp
-   */
   verifyOtp: async (req, res, next) => {
     try {
       const { email, otp } = req.body;
-
-      // tìm mã otp hợp lệ trong cơ sở dữ liệu
       const record = await OtpCode.findOne({
-        email: email.toLowerCase(),
-        type: 'verify_email',
-        expires_at: { $gt: new Date() },
+        email, type: 'verify_email', expires_at: { $gt: new Date() }, attempts: { $lt: MAX_OTP_ATTEMPTS },
       });
-
-      if (!record || record.otp_hash !== otp) {
-        return ApiResponse.error(res, 'mã otp không chính xác hoặc đã hết hạn', 'INVALID_OTP', null, 400);
+      if (!record) {
+        return ApiResponse.error(res, 'Mã OTP không hợp lệ, đã hết hạn hoặc đã nhập sai quá nhiều lần.', 'INVALID_OTP', null, 400);
       }
-
-      // tìm và cập nhật trạng thái người dùng
-      const user = await User.findOne({ email: email.toLowerCase() });
-      if (!user) {
-        return ApiResponse.error(res, 'không tìm thấy tài khoản người dùng', 'USER_NOT_FOUND', null, 404);
+      if (record.otp_hash !== hashToken(otp)) {
+        await OtpCode.updateOne({ _id: record._id, attempts: { $lt: MAX_OTP_ATTEMPTS } }, { $inc: { attempts: 1 } });
+        return ApiResponse.error(res, 'Mã OTP không chính xác hoặc đã hết hạn.', 'INVALID_OTP', null, 400);
       }
-
+      const user = await User.findById(record.user_id);
+      if (accountUnavailable(user)) {
+        return ApiResponse.error(res, 'Tài khoản không tồn tại hoặc đã bị khóa.', 'ACCOUNT_UNAVAILABLE', null, 403);
+      }
+      const consumed = await OtpCode.findOneAndDelete({
+        _id: record._id, otp_hash: hashToken(otp), attempts: { $lt: MAX_OTP_ATTEMPTS }, expires_at: { $gt: new Date() },
+      });
+      if (!consumed) {
+        return ApiResponse.error(res, 'Mã OTP đã được sử dụng hoặc đã hết hạn.', 'INVALID_OTP', null, 400);
+      }
       user.email_verified = true;
-      // đối với học viên, sau khi xác thực email sẽ được kích hoạt luôn (active)
-      // đối với gia sư và trung tâm, cần admin duyệt hồ sơ theo quy định mục 9.1
-      if (user.role === 'student') {
-        user.status = 'active';
-      }
+      if (user.role === 'student') user.status = 'active';
       await user.save();
-
-      // xóa mã otp đã dùng xong
-      await OtpCode.deleteMany({ email: email.toLowerCase(), type: 'verify_email' });
-
-      return ApiResponse.success(res, 'xác thực tài khoản thành công', { verified: true });
-    } catch (error) {
-      next(error);
-    }
+      return ApiResponse.success(res, 'Xác thực tài khoản thành công.', { verified: true });
+    } catch (error) { next(error); }
   },
 
-  /**
-   * 3. GỬI LẠI MÃ OTP (POST /auth/resend-otp)
-   */
   resendOtp: async (req, res, next) => {
     try {
       const { email } = req.body;
-      const user = await User.findOne({ email: email.toLowerCase() });
-      if (!user) {
-        return ApiResponse.error(res, 'địa chỉ email chưa được đăng ký trong hệ thống', 'USER_NOT_FOUND', null, 404);
+      const user = await User.findOne({ email });
+      if (!user || user.deleted_at) {
+        return ApiResponse.error(res, 'Địa chỉ email chưa được đăng ký.', 'USER_NOT_FOUND', null, 404);
       }
-
+      if (user.status === 'locked') {
+        return ApiResponse.error(res, 'Tài khoản đã bị khóa.', 'ACCOUNT_LOCKED', null, 403);
+      }
       if (user.email_verified) {
-        return ApiResponse.error(res, 'tài khoản này đã được xác thực email trước đó', 'ALREADY_VERIFIED', null, 400);
+        return ApiResponse.error(res, 'Tài khoản đã được xác thực email.', 'ALREADY_VERIFIED', null, 400);
       }
-
-      // sinh mã otp mới
-      const otp = generateOtpCode();
-      const expiresAt = new Date(Date.now() + 5 * 60 * 1000);
-
-      // xóa mã otp cũ
-      await OtpCode.deleteMany({ email: email.toLowerCase(), type: 'verify_email' });
-
-      await OtpCode.create({
-        user_id: user._id,
-        email: email.toLowerCase(),
-        otp_hash: otp,
-        type: 'verify_email',
-        expires_at: expiresAt,
-      });
-
-      await sendOtpEmail(email.toLowerCase(), otp, 'verify_email');
-
-      return ApiResponse.success(res, 'đã gửi lại mã otp mới vào email của bạn', { message: 'gửi lại thành công' });
-    } catch (error) {
-      next(error);
-    }
+      const previous = await OtpCode.findOne({ email, type: 'verify_email' }).sort({ created_at: -1 });
+      if (previous && Date.now() - previous.created_at.getTime() < OTP_COOLDOWN_MS) {
+        return ApiResponse.error(res, 'Vui lòng đợi 60 giây trước khi yêu cầu mã OTP mới.', 'OTP_COOLDOWN', null, 429);
+      }
+      const expiresAt = await saveEmailOtp(user);
+      return ApiResponse.success(res, 'Đã gửi mã OTP mới đến email của bạn.', { message: 'Gửi lại thành công.', expiresAt });
+    } catch (error) { next(error); }
   },
 
-  /**
-   * 4. ĐĂNG NHẬP (POST /auth/login)
-   * kiểm tra thông tin, cấp access token và refresh token
-   */
   login: async (req, res, next) => {
     try {
       const { email, password } = req.body;
-
-      // tìm người dùng và lấy thêm trường password_hash (do schema đặt select: false)
-      const user = await User.findOne({ email: email.toLowerCase() }).select('+password_hash');
-      if (!user) {
-        return ApiResponse.error(res, 'email hoặc mật khẩu không chính xác', 'INVALID_CREDENTIALS', null, 401);
+      const user = await User.findOne({ email }).select('+password_hash');
+      if (!user || user.deleted_at) {
+        return ApiResponse.error(res, 'Email hoặc mật khẩu không chính xác.', 'INVALID_CREDENTIALS', null, 401);
       }
-
-      // kiểm tra tài khoản có bị khóa không
       if (user.status === 'locked') {
-        return ApiResponse.error(res, 'tài khoản của bạn đã bị khóa, vui lòng liên hệ ban quản trị', 'ACCOUNT_LOCKED', null, 403);
+        return ApiResponse.error(res, 'Tài khoản đã bị khóa. Vui lòng liên hệ ban quản trị.', 'ACCOUNT_LOCKED', null, 403);
       }
-
-      // so sánh mật khẩu
-      const isMatch = await user.comparePassword(password);
-      if (!isMatch) {
-        user.failed_login_count = (user.failed_login_count || 0) + 1;
-        // nếu đăng nhập sai từ 5 lần trở lên, khóa tạm thời tài khoản theo quy định mục 5.1
-        if (user.failed_login_count >= 5) {
-          user.status = 'locked';
-          await user.save();
-          return ApiResponse.error(
-            res,
-            'bạn đã nhập sai mật khẩu quá 5 lần, tài khoản đã bị tạm khóa để bảo đảm an toàn',
-            'ACCOUNT_LOCKED',
-            null,
-            403
-          );
+      if (user.locked_until && user.locked_until.getTime() > Date.now()) {
+        return ApiResponse.error(res, 'Tài khoản tạm khóa do nhập sai mật khẩu. Vui lòng thử lại sau 15 phút.', 'ACCOUNT_TEMPORARILY_LOCKED', null, 403);
+      }
+      if (user.locked_until) {
+        // Chỉ yêu cầu đầu tiên gặp khóa đã hết hạn được đặt lại bộ đếm.
+        await User.updateOne(
+          { _id: user._id, locked_until: { $lte: new Date() } },
+          { $set: { failed_login_count: 0, locked_until: null } }
+        );
+        user.failed_login_count = 0;
+        user.locked_until = null;
+      }
+      if (!(await user.comparePassword(password))) {
+        // $inc tránh mất lượt sai khi nhiều yêu cầu đăng nhập đến cùng lúc.
+        const failedUser = await User.findOneAndUpdate(
+          { _id: user._id }, { $inc: { failed_login_count: 1 } }, { new: true }
+        );
+        const temporarilyLocked = failedUser && failedUser.failed_login_count >= 5;
+        if (temporarilyLocked) {
+          await User.updateOne({ _id: user._id }, { $set: { locked_until: new Date(Date.now() + LOGIN_LOCK_MS) } });
         }
-        await user.save();
-        return ApiResponse.error(res, 'email hoặc mật khẩu không chính xác', 'INVALID_CREDENTIALS', null, 401);
+        return ApiResponse.error(res,
+          temporarilyLocked ? 'Bạn đã nhập sai 5 lần. Tài khoản tạm khóa trong 15 phút.' : 'Email hoặc mật khẩu không chính xác.',
+          temporarilyLocked ? 'ACCOUNT_TEMPORARILY_LOCKED' : 'INVALID_CREDENTIALS', null, temporarilyLocked ? 403 : 401);
+      }
+      if (!user.email_verified) {
+        return ApiResponse.error(res, 'Vui lòng xác thực email trước khi đăng nhập.', 'EMAIL_NOT_VERIFIED', null, 403);
       }
 
-      // đăng nhập thành công: đặt lại số lần sai và cập nhật thời gian đăng nhập
       user.failed_login_count = 0;
+      user.locked_until = null;
       user.last_login = new Date();
       await user.save();
 
-      // lấy thông tin hồ sơ tương ứng để trả về họ tên và avatar
-      let fullName = '';
-      let avatar = '';
+      let profile = null;
+      if (user.role === 'student') profile = await StudentProfile.findOne({ user_id: user._id });
+      else if (user.role === 'tutor') profile = await TutorProfile.findOne({ user_id: user._id });
+      else if (user.role === 'center') profile = await Center.findOne({ user_id: user._id });
+      const fullName = user.role === 'admin' ? 'Quản trị viên' : (profile?.full_name || profile?.name || user.email.split('@')[0]);
 
-      if (user.role === 'student') {
-        const profile = await StudentProfile.findOne({ user_id: user._id });
-        if (profile) {
-          fullName = profile.full_name || '';
-          avatar = profile.avatar || '';
-        }
-      } else if (user.role === 'tutor') {
-        const profile = await TutorProfile.findOne({ user_id: user._id });
-        if (profile) {
-          fullName = profile.full_name || '';
-          avatar = profile.avatar || '';
-        }
-      } else if (user.role === 'center') {
-        const profile = await Center.findOne({ user_id: user._id });
-        if (profile) {
-          fullName = profile.name || '';
-          avatar = profile.logo || '';
-        }
-      } else if (user.role === 'admin') {
-        fullName = 'Quản trị viên';
-      }
-
-      // sinh access token và refresh token
       const accessToken = generateAccessToken(user);
       const refreshToken = generateRefreshToken(user);
-
-      // lưu refresh token vào csdl để quản lý phiên đăng nhập
-      const refreshTokenExpires = new Date(Date.now() + REFRESH_TOKEN_EXPIRY_DAYS * 24 * 60 * 60 * 1000);
       await RefreshToken.create({
-        user_id: user._id,
-        token_hash: refreshToken,
-        expires_at: refreshTokenExpires,
+        user_id: user._id, token_hash: hashToken(refreshToken),
+        expires_at: new Date(Date.now() + REFRESH_TOKEN_EXPIRY_DAYS * 24 * 60 * 60 * 1000),
       });
-
-      // gửi refresh token qua httponly cookie
-      setRefreshTokenCookie(res, refreshToken);
-
-      // trả về kết quả đăng nhập theo đúng cấu trúc mục 3.3.a
-      return ApiResponse.success(res, 'đăng nhập thành công', {
+      res.cookie('refreshToken', refreshToken, {
+        ...cookieOptions(), maxAge: REFRESH_TOKEN_EXPIRY_DAYS * 24 * 60 * 60 * 1000,
+      });
+      return ApiResponse.success(res, 'Đăng nhập thành công.', {
         accessToken,
         user: {
-          id: user._id,
-          role: user.role,
-          email: user.email,
-          fullName: fullName || user.email.split('@')[0],
-          avatar,
-          status: user.status,
-          email_verified: user.email_verified,
+          id: user._id, role: user.role, email: user.email, fullName,
+          avatar: profile?.avatar || profile?.logo || '', status: user.status, email_verified: user.email_verified,
         },
       });
-    } catch (error) {
-      next(error);
-    }
+    } catch (error) { next(error); }
   },
 
-  /**
-   * 5. LÀM MỚI ACCESS TOKEN (POST /auth/refresh)
-   * đọc refresh token từ httponly cookie và cấp access token mới
-   */
   refreshToken: async (req, res, next) => {
     try {
       const token = req.cookies?.refreshToken;
       if (!token) {
-        return ApiResponse.error(res, 'không tìm thấy phiên đăng nhập, vui lòng đăng nhập lại', 'NO_REFRESH_TOKEN', null, 401);
+        return ApiResponse.error(res, 'Vui lòng đăng nhập lại.', 'NO_REFRESH_TOKEN', null, 401);
       }
-
-      // kiểm tra token trong cơ sở dữ liệu
+      let decoded;
+      try {
+        decoded = jwt.verify(token, process.env.JWT_REFRESH_SECRET || 'jwt_refresh_secret_key_sprint_1_dev', { algorithms: ['HS256'] });
+      } catch {
+        return ApiResponse.error(res, 'Phiên đăng nhập đã hết hạn hoặc không hợp lệ.', 'INVALID_REFRESH_TOKEN', null, 401);
+      }
       const storedToken = await RefreshToken.findOne({
-        token_hash: token,
-        revoked: false,
-        expires_at: { $gt: new Date() },
+        token_hash: hashToken(token), user_id: decoded.id, revoked: false, expires_at: { $gt: new Date() },
       });
-
       if (!storedToken) {
-        return ApiResponse.error(res, 'phiên đăng nhập không hợp lệ hoặc đã bị thu hồi', 'INVALID_REFRESH_TOKEN', null, 403);
+        return ApiResponse.error(res, 'Phiên đăng nhập đã bị thu hồi hoặc không hợp lệ.', 'INVALID_REFRESH_TOKEN', null, 401);
       }
-
-      const secret = process.env.JWT_REFRESH_SECRET || 'jwt_refresh_secret_key_sprint_1_dev';
-
-      jwt.verify(token, secret, async (err, decoded) => {
-        if (err) {
-          return ApiResponse.error(res, 'refresh token đã hết hạn hoặc không đúng', 'TOKEN_EXPIRED', null, 403);
-        }
-
-        const user = await User.findById(decoded.id);
-        if (!user || user.status === 'locked' || user.deleted_at !== null) {
-          return ApiResponse.error(res, 'tài khoản không tồn tại hoặc đã bị khóa', 'ACCOUNT_UNAVAILABLE', null, 403);
-        }
-
-        // cấp lại access token mới (15 phút)
-        const newAccessToken = generateAccessToken(user);
-
-        return ApiResponse.success(res, 'làm mới token thành công', {
-          accessToken: newAccessToken,
-        });
-      });
-    } catch (error) {
-      next(error);
-    }
+      const user = await User.findById(decoded.id);
+      if (accountUnavailable(user) || !user.email_verified || decoded.version !== (user.auth_version || 0)) {
+        return ApiResponse.error(res, 'Tài khoản hoặc phiên đăng nhập không còn khả dụng.', 'ACCOUNT_UNAVAILABLE', null, 403);
+      }
+      return ApiResponse.success(res, 'Làm mới phiên đăng nhập thành công.', { accessToken: generateAccessToken(user) });
+    } catch (error) { next(error); }
   },
 
-  /**
-   * 6. ĐĂNG XUẤT (POST /auth/logout)
-   * thu hồi refresh token trong csdl và xóa cookie trình duyệt
-   */
   logout: async (req, res, next) => {
     try {
       const token = req.cookies?.refreshToken;
-      if (token) {
-        // đánh dấu thu hồi refresh token trong database
-        await RefreshToken.updateOne({ token_hash: token }, { revoked: true });
-      }
-
-      // xóa cookie trên trình duyệt
-      const isProduction = process.env.NODE_ENV === 'production';
-      res.clearCookie('refreshToken', {
-        httpOnly: true,
-        secure: isProduction,
-        sameSite: isProduction ? 'strict' : 'lax',
-        path: '/',
-      });
-
-      return ApiResponse.success(res, 'đăng xuất thành công', { message: 'đã kết thúc phiên làm việc an toàn' });
-    } catch (error) {
-      next(error);
-    }
+      if (token) await RefreshToken.updateOne({ token_hash: hashToken(token) }, { revoked: true });
+      res.clearCookie('refreshToken', cookieOptions());
+      return ApiResponse.success(res, 'Đăng xuất thành công.', { message: 'Đã kết thúc phiên làm việc.' });
+    } catch (error) { next(error); }
   },
 
-  /**
-   * 7. YÊU CẦU QUÊN MẬT KHẨU (POST /auth/forgot-password)
-   * sinh mã otp và gửi vào email của người dùng
-   */
+  logoutAll: async (req, res, next) => {
+    try {
+      await User.updateOne({ _id: req.user.id }, { $inc: { auth_version: 1 } });
+      await RefreshToken.updateMany({ user_id: req.user.id }, { revoked: true });
+      res.clearCookie('refreshToken', cookieOptions());
+      return ApiResponse.success(res, 'Đã đăng xuất khỏi mọi thiết bị.');
+    } catch (error) { next(error); }
+  },
+
   forgotPassword: async (req, res, next) => {
     try {
       const { email } = req.body;
-      const user = await User.findOne({ email: email.toLowerCase() });
-      if (!user) {
-        // để bảo mật không tiết lộ email có tồn tại hay không, vẫn báo thông báo chung
-        return ApiResponse.success(res, 'nếu email tồn tại trong hệ thống, bạn sẽ nhận được mã otp đặt lại mật khẩu');
+      const user = await User.findOne({ email });
+      if (accountUnavailable(user)) return ApiResponse.success(res, forgotPasswordMessage);
+
+      const previous = await OtpCode.findOne({ email, type: 'reset_password' }).sort({ created_at: -1 });
+      if (previous && Date.now() - previous.created_at.getTime() < OTP_COOLDOWN_MS) {
+        return ApiResponse.success(res, forgotPasswordMessage);
       }
-
-      const otp = generateOtpCode();
-      const expiresAt = new Date(Date.now() + 5 * 60 * 1000);
-
-      await OtpCode.deleteMany({ email: email.toLowerCase(), type: 'reset_password' });
-
+      const token = crypto.randomBytes(32).toString('hex');
+      await OtpCode.deleteMany({ email, type: 'reset_password' });
       await OtpCode.create({
-        user_id: user._id,
-        email: email.toLowerCase(),
-        otp_hash: otp,
-        type: 'reset_password',
-        expires_at: expiresAt,
+        user_id: user._id, email, otp_hash: hashToken(token), type: 'reset_password',
+        expires_at: new Date(Date.now() + RESET_TOKEN_TTL_MS),
       });
-
-      await sendOtpEmail(email.toLowerCase(), otp, 'reset_password');
-
-      return ApiResponse.success(res, 'mã xác nhận đặt lại mật khẩu đã được gửi đến email của bạn');
-    } catch (error) {
-      next(error);
-    }
+      const resetUrl = new URL('/reset-password', process.env.CLIENT_URL || 'http://localhost:5173');
+      resetUrl.searchParams.set('token', token);
+      await sendPasswordResetEmail(email, resetUrl.toString());
+      return ApiResponse.success(res, forgotPasswordMessage);
+    } catch (error) { next(error); }
   },
 
-  /**
-   * 8. ĐẶT LẠI MẬT KHẨU BẰNG MÃ OTP (POST /auth/reset-password)
-   */
   resetPassword: async (req, res, next) => {
     try {
-      const { email, otp, newPassword } = req.body;
-
-      const record = await OtpCode.findOne({
-        email: email.toLowerCase(),
-        type: 'reset_password',
-        expires_at: { $gt: new Date() },
+      const { token, newPassword } = req.body;
+      const record = await OtpCode.findOneAndDelete({
+        otp_hash: hashToken(token), type: 'reset_password', expires_at: { $gt: new Date() },
       });
-
-      if (!record || record.otp_hash !== otp) {
-        return ApiResponse.error(res, 'mã otp không hợp lệ hoặc đã hết hạn', 'INVALID_OTP', null, 400);
+      if (!record) {
+        return ApiResponse.error(res, 'Liên kết đặt lại mật khẩu không hợp lệ, đã hết hạn hoặc đã sử dụng.', 'INVALID_RESET_TOKEN', null, 400);
       }
-
-      const user = await User.findOne({ email: email.toLowerCase() });
-      if (!user) {
-        return ApiResponse.error(res, 'người dùng không tồn tại', 'USER_NOT_FOUND', null, 404);
+      const user = await User.findById(record.user_id);
+      if (accountUnavailable(user)) {
+        return ApiResponse.error(res, 'Tài khoản không còn khả dụng.', 'ACCOUNT_UNAVAILABLE', null, 403);
       }
-
-      // cập nhật mật khẩu mới (sẽ được pre-save băm lại)
       user.password_hash = newPassword;
-      user.failed_login_count = 0; // xóa số lần nhập sai nếu có
+      user.failed_login_count = 0;
+      user.locked_until = null;
+      user.$inc('auth_version', 1);
       await user.save();
-
-      // thu hồi toàn bộ phiên đăng nhập cũ để đảm bảo an toàn theo mục 5.1
       await RefreshToken.updateMany({ user_id: user._id }, { revoked: true });
-
-      // xóa mã otp đã dùng
-      await OtpCode.deleteMany({ email: email.toLowerCase(), type: 'reset_password' });
-
-      return ApiResponse.success(res, 'đặt lại mật khẩu thành công! bạn có thể đăng nhập bằng mật khẩu mới');
-    } catch (error) {
-      next(error);
-    }
+      res.clearCookie('refreshToken', cookieOptions());
+      return ApiResponse.success(res, 'Đặt lại mật khẩu thành công! Vui lòng đăng nhập bằng mật khẩu mới.');
+    } catch (error) { next(error); }
   },
 
-  /**
-   * 9. ĐỔI MẬT KHẨU KHI ĐÃ ĐĂNG NHẬP (PUT /auth/change-password)
-   */
   changePassword: async (req, res, next) => {
     try {
       const { oldPassword, newPassword } = req.body;
-      const userId = req.user.id;
-
-      const user = await User.findById(userId).select('+password_hash');
-      if (!user) {
-        return ApiResponse.error(res, 'không tìm thấy tài khoản người dùng', 'USER_NOT_FOUND', null, 404);
+      const user = await User.findById(req.user.id).select('+password_hash');
+      if (accountUnavailable(user)) {
+        return ApiResponse.error(res, 'Tài khoản không còn khả dụng.', 'ACCOUNT_UNAVAILABLE', null, 403);
       }
-
-      const isMatch = await user.comparePassword(oldPassword);
-      if (!isMatch) {
-        return ApiResponse.error(res, 'mật khẩu hiện tại không đúng', 'INCORRECT_PASSWORD', null, 400);
+      if (!(await user.comparePassword(oldPassword))) {
+        return ApiResponse.error(res, 'Mật khẩu hiện tại không đúng.', 'INCORRECT_PASSWORD', null, 400);
       }
-
       user.password_hash = newPassword;
+      user.$inc('auth_version', 1);
       await user.save();
-
-      return ApiResponse.success(res, 'đổi mật khẩu thành công');
-    } catch (error) {
-      next(error);
-    }
+      await RefreshToken.updateMany({ user_id: user._id }, { revoked: true });
+      await OtpCode.deleteMany({ user_id: user._id, type: 'reset_password' });
+      res.clearCookie('refreshToken', cookieOptions());
+      return ApiResponse.success(res, 'Đổi mật khẩu thành công. Vui lòng đăng nhập lại.');
+    } catch (error) { next(error); }
   },
 };
 

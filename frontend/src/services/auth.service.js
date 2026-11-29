@@ -41,6 +41,10 @@ export const authService = {
     return axiosClient.post('/auth/logout');
   },
 
+  logoutAll: () => {
+    return axiosClient.post('/auth/logout-all');
+  },
+
   /**
    * lấy thông tin tài khoản người dùng hiện tại
    */
@@ -49,14 +53,14 @@ export const authService = {
   },
 
   /**
-   * yêu cầu gửi mã otp quên mật khẩu
+   * yêu cầu gửi liên kết đặt lại mật khẩu qua email
    */
   forgotPassword: (data) => {
     return axiosClient.post('/auth/forgot-password', data);
   },
 
   /**
-   * đặt lại mật khẩu bằng mã otp
+   * đặt lại mật khẩu bằng token dùng một lần trong liên kết email
    */
   resetPassword: (data) => {
     return axiosClient.post('/auth/reset-password', data);

@@ -1,4 +1,6 @@
 # BÁO CÁO TỔNG HỢP VÀ NGHIỆM THU SPRINT 1
+
+> Báo cáo này ghi nhận phiên bản Sprint 1. Luồng đặt lại mật khẩu, giới hạn gửi email, hash OTP/refresh token và bộ kiểm thử đã thay đổi; xem [SPRINT_2.md](SPRINT_2.md) cho hiện trạng sau khi hoàn thiện US01/US02. Các khẳng định nghiệm thu dưới đây không thay thế việc review và chấp nhận của PO.
 **DỰ ÁN: GIA SƯ VIỆT – KẾT NỐI GIA SƯ, NÂNG TẦM TRI THỨC**
 
 ---

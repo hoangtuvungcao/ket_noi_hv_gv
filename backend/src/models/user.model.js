@@ -28,6 +28,8 @@ const userSchema = new mongoose.Schema(
     phone: {
       type: String,
       trim: true,
+      unique: true,
+      sparse: true,
     },
     // vai trò người dùng trong hệ thống (phân quyền rbac)
     role: {
@@ -53,6 +55,16 @@ const userSchema = new mongoose.Schema(
     },
     // số lần đăng nhập sai liên tiếp để kích hoạt rate limit / khóa tạm thời
     failed_login_count: {
+      type: Number,
+      default: 0,
+    },
+    // Khóa do nhập sai tự hết hạn, tách biệt với status=locked do quản trị viên.
+    locked_until: {
+      type: Date,
+      default: null,
+    },
+    // Tăng khi đổi mật khẩu/đăng xuất mọi thiết bị để vô hiệu hóa cả access token cũ.
+    auth_version: {
       type: Number,
       default: 0,
     },

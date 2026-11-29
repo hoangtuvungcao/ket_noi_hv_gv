@@ -11,6 +11,8 @@ import LoginPage from '../pages/auth/LoginPage';
 import RegisterPage from '../pages/auth/RegisterPage';
 import VerifyOtpPage from '../pages/auth/VerifyOtpPage';
 import ForgotPasswordPage from '../pages/auth/ForgotPasswordPage';
+import ResetPasswordPage from '../pages/auth/ResetPasswordPage';
+import AccountSettingsPage from '../pages/auth/AccountSettingsPage';
 import DashboardPage from '../pages/dashboard/DashboardPage';
 import ProtectedRoute from './ProtectedRoute';
 import NotFoundPage from '../pages/errors/NotFoundPage';
@@ -26,6 +28,8 @@ const AppRoutes = () => {
         <Route path="register" element={<RegisterPage />} />
         <Route path="verify-otp" element={<VerifyOtpPage />} />
         <Route path="forgot-password" element={<ForgotPasswordPage />} />
+        <Route path="reset-password" element={<ResetPasswordPage />} />
+        <Route path="settings" element={<ProtectedRoute><AccountSettingsPage /></ProtectedRoute>} />
 
         {/* Các trang yêu cầu đăng nhập (protected routes) */}
         <Route

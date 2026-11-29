@@ -16,6 +16,7 @@ import {
   LayoutDashboard,
   Search,
   BookOpen,
+  Settings,
 } from 'lucide-react';
 
 const Navbar = () => {
@@ -105,6 +106,7 @@ const Navbar = () => {
                 >
                   <LogOut className="w-5 h-5" />
                 </button>
+                <Link to="/settings" title="Cài đặt tài khoản" aria-label="Cài đặt tài khoản" className="p-2 text-slate-500 hover:text-blue-600 hover:bg-blue-50 rounded-xl"><Settings className="w-5 h-5" /></Link>
               </div>
             ) : (
               <div className="flex items-center gap-3 pl-5 border-l-2 border-slate-200">
@@ -181,6 +183,7 @@ const Navbar = () => {
               >
                 Đăng xuất
               </button>
+              <Link to="/settings" onClick={() => setIsMobileMenuOpen(false)} className="block py-2.5 text-lg font-bold text-slate-800 hover:text-blue-600">Cài đặt tài khoản</Link>
             </div>
           ) : (
             <div className="pt-3 border-t border-slate-100 space-y-3">

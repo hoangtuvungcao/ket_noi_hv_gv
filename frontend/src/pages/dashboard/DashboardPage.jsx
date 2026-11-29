@@ -27,7 +27,7 @@ import {
 
 const DashboardPage = () => {
   const { user, updateUser } = useAuth();
-  const [profile, setProfile] = useState(null);
+  const [error, setError] = useState('');
 
   // tự động nạp thông tin hồ sơ người dùng khi vào trang
   useEffect(() => {
@@ -35,11 +35,10 @@ const DashboardPage = () => {
       try {
         const res = await authService.getMe();
         if (res.success && res.data) {
-          setProfile(res.data.profile);
           updateUser(res.data);
         }
       } catch (err) {
-        console.error('Lỗi khi tải thông tin hồ sơ:', err);
+        setError(err.error?.message || 'Chưa thể tải thông tin tài khoản, vui lòng thử lại.');
       }
     };
     fetchProfile();
@@ -81,19 +80,21 @@ const DashboardPage = () => {
   };
 
   const roleDetails = getRoleDetails(user?.role);
+  const displayName = user?.fullName || user?.profile?.full_name || user?.profile?.name;
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
+      {error && <p role="alert" className="rounded-xl bg-rose-50 p-4 text-sm text-rose-700">{error}</p>}
       {/* 1. Thẻ Chào Mừng & Thông Tin Người Dùng */}
       <div className="bg-white rounded-3xl border border-slate-200 p-7 sm:p-9 shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
         <div className="flex items-center gap-5">
           <div className="w-18 h-18 sm:w-20 sm:h-20 rounded-2xl bg-gradient-to-tr from-blue-600 to-indigo-600 text-white flex items-center justify-center font-extrabold text-3xl shadow-lg shadow-blue-500/20 flex-shrink-0">
-            {user?.fullName ? user.fullName[0].toUpperCase() : <User className="w-10 h-10" />}
+            {displayName ? displayName[0].toUpperCase() : <User className="w-10 h-10" />}
           </div>
           <div className="space-y-1.5">
             <div className="flex items-center gap-3 flex-wrap">
               <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
-                Xin chào, {user?.fullName || user?.email?.split('@')[0]}!
+                Xin chào, {displayName || user?.email?.split('@')[0]}!
               </h1>
               <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-sm font-bold border shadow-sm ${roleDetails.badgeClass}`}>
                 {roleDetails.icon}
@@ -108,10 +109,14 @@ const DashboardPage = () => {
         </div>
 
         <div className="flex items-center gap-2 px-4 py-2 rounded-2xl bg-slate-50 border border-slate-200 text-sm font-semibold text-slate-700">
-          <CheckCircle2 className="w-4 h-4 text-emerald-500" />
-          <span>Tài khoản đã kích hoạt</span>
+          {user?.status === 'active' ? <CheckCircle2 className="w-4 h-4 text-emerald-500" /> : <Clock className="w-4 h-4 text-amber-500" />}
+          <span>{user?.status === 'active' ? 'Tài khoản đã kích hoạt' : 'Hồ sơ đang chờ xét duyệt'}</span>
         </div>
       </div>
+
+      {user?.status === 'pending' && <p className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">Email đã được xác thực. Hồ sơ {user?.role === 'center' ? 'trung tâm' : 'gia sư'} cần được duyệt trước khi hiển thị công khai và tham gia kết nối lớp học.</p>}
+
+      <Link to="/settings" className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 font-bold text-blue-700 hover:bg-blue-50"><Settings className="h-5 w-5" />Cài đặt tài khoản và mật khẩu</Link>
 
       {/* 2. Thống kê nhanh hoạt động (Quick Stats) */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
