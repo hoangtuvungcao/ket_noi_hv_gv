@@ -3,3 +3,5 @@ node_modules/
 .env
 */.env
 dist/
+backend/private_uploads/
+backend/public_avatars/

@@ -38,14 +38,13 @@ const Footer = () => {
             </ul>
           </div>
 
-          {/* Cột 3: Dành cho gia sư & trung tâm */}
+          {/* Cột 3: Dành cho gia sư */}
           <div className="space-y-3">
-            <h4 className="text-white font-bold text-base">Gia sư & Trung tâm</h4>
+            <h4 className="text-white font-bold text-base">Dành cho Gia sư</h4>
             <ul className="space-y-2.5 text-sm text-slate-400">
               <li><a href="#" className="hover:text-blue-400 transition-colors">Đăng ký làm gia sư</a></li>
               <li><a href="#" className="hover:text-blue-400 transition-colors">Quy trình xác minh bằng cấp</a></li>
               <li><a href="#" className="hover:text-blue-400 transition-colors">Tìm lớp dạy mới nhất</a></li>
-              <li><a href="#" className="hover:text-blue-400 transition-colors">Dành cho trung tâm đào tạo</a></li>
             </ul>
           </div>
 

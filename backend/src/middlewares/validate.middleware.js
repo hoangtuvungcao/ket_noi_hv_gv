@@ -45,8 +45,8 @@ module.exports = {
         'any.required': 'Số điện thoại là bắt buộc',
       }),
     password,
-    role: Joi.string().valid('student', 'tutor', 'center').required().messages({
-      'any.only': 'Vai trò không hợp lệ (chỉ chấp nhận: học viên, gia sư, trung tâm)',
+    role: Joi.string().valid('student', 'tutor').required().messages({
+      'any.only': 'Vai trò không hợp lệ (chỉ chấp nhận: học viên, gia sư)',
       'any.required': 'Vui lòng chọn vai trò',
     }),
     agreeTerms: Joi.boolean().strict().valid(true).required().messages({

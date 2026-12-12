@@ -22,6 +22,7 @@ if (process.env.NODE_ENV === 'production') {
   if (!process.env.CLIENT_URL || new URL(process.env.CLIENT_URL).protocol !== 'https:') {
     throw new Error('Production cần CLIENT_URL là địa chỉ HTTPS của frontend.');
   }
+  require('./utils/crypto.util').getKey();
 }
 
 const app = express();

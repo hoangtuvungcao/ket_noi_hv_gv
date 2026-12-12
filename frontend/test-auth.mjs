@@ -251,3 +251,53 @@ await test('a rejected retry ends the session without an infinite refresh loop',
     assert.equal(session.getAccessToken(), null);
   } finally { axios.post = originalPost; }
 });
+
+await test('private document downloads keep authorization and return file bytes', async () => {
+  const session = await loadSession();
+  const bytes = new Blob(['private document'], { type: 'application/pdf' });
+  session.setAccessToken('document-owner');
+  session.default.defaults.adapter = async (config) => {
+    assert.equal(config.headers.Authorization, 'Bearer document-owner');
+    assert.equal(config.responseType, 'blob');
+    return { status: 200, config, data: bytes };
+  };
+  const result = await session.default.get('/documents/private/file?token=signed', { responseType: 'blob' });
+  assert.equal(result, bytes);
+  assert.equal(await result.text(), 'private document');
+});
+
+await test('JSON errors from private Blob downloads remain readable', async () => {
+  const session = await loadSession();
+  session.setAccessToken('document-owner');
+  session.default.defaults.adapter = async (config) => {
+    throw new axios.AxiosError('Forbidden', 'ERR_BAD_REQUEST', config, null, {
+      status: 403, config,
+      data: new Blob([JSON.stringify({ success: false, error: { code: 'LINK_EXPIRED', message: 'Liên kết đã hết hạn.' } })], { type: 'application/json' }),
+    });
+  };
+  await assert.rejects(session.default.get('/documents/private/file?token=expired', { responseType: 'blob' }),
+    (error) => error.error.code === 'LINK_EXPIRED' && error.error.message === 'Liên kết đã hết hạn.');
+  assert.equal(session.getAccessToken(), 'document-owner');
+});
+
+await test('private Blob download can refresh an expired access token once', async () => {
+  const session = await loadSession();
+  const originalPost = axios.post;
+  let refreshCount = 0;
+  axios.post = async () => { refreshCount += 1; return { data: { data: { accessToken: 'fresh-owner-token' } } }; };
+  session.setAccessToken('expired-owner-token');
+  session.default.defaults.adapter = async (config) => {
+    if (config.headers.Authorization === 'Bearer fresh-owner-token') {
+      return { status: 200, config, data: new Blob(['document'], { type: 'image/png' }) };
+    }
+    throw new axios.AxiosError('Unauthorized', 'ERR_BAD_REQUEST', config, null, {
+      status: 401, config,
+      data: new Blob([JSON.stringify({ success: false, error: { code: 'TOKEN_EXPIRED' } })], { type: 'application/json' }),
+    });
+  };
+  try {
+    const result = await session.default.get('/documents/private/file?token=signed', { responseType: 'blob' });
+    assert.equal(await result.text(), 'document');
+    assert.equal(refreshCount, 1);
+  } finally { axios.post = originalPost; }
+});

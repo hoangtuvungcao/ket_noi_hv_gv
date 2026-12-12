@@ -7,6 +7,11 @@
     "dev:frontend": "npm --prefix frontend run dev",
     "test:backend": "npm --prefix backend run test",
     "test:frontend": "npm --prefix frontend run test",
+    "test:email": "npm --prefix backend run test:email",
+    "test:sprint3": "npm --prefix backend run test:sprint3",
+    "test:sprint4": "npm --prefix backend run test:sprint4",
+    "test:browser:sprint4": "node test-browser-sprint4.cjs",
+    "seed:subjects": "npm --prefix backend run seed:subjects",
     "build:frontend": "npm --prefix frontend run build"
   }
 }

@@ -1,6 +1,8 @@
 # BÁO CÁO TỔNG HỢP VÀ NGHIỆM THU SPRINT 1
 
 > Báo cáo này ghi nhận phiên bản Sprint 1. Luồng đặt lại mật khẩu, giới hạn gửi email, hash OTP/refresh token và bộ kiểm thử đã thay đổi; xem [SPRINT_2.md](SPRINT_2.md) cho hiện trạng sau khi hoàn thiện US01/US02. Các khẳng định nghiệm thu dưới đây không thay thế việc review và chấp nhận của PO.
+
+> Cấu trúc và sơ đồ bên dưới đã điều chỉnh theo phạm vi hiện tại: học viên, gia sư và quản trị hệ thống.
 **DỰ ÁN: GIA SƯ VIỆT – KẾT NỐI GIA SƯ, NÂNG TẦM TRI THỨC**
 
 ---
@@ -20,7 +22,7 @@ Hệ thống không chỉ hoàn thành phần khung xương chuẩn bị mà cò
 
 | Thành phần | Yêu cầu đặc tả Sprint 1 | Hiện trạng thực tế | Trạng thái |
 | :--- | :--- | :--- | :---: |
-| **Backend** | Thiết kế ERD CSDL | Xây dựng đầy đủ 16 Mô hình Mongoose Models theo đúng mục 7 tài liệu đặc tả. | **Đạt** |
+| **Backend** | Thiết kế ERD CSDL | Hiện có 19 mô hình Mongoose cho tài khoản, hồ sơ, lớp học, tương tác và bảo mật. | **Đạt** |
 | **Backend** | API Contract | Chuẩn hóa theo chuẩn RESTful `/api/v1/...` và định dạng `{ success, message, data }`. | **Đạt** |
 | **Backend** | Khởi tạo Express | Khởi tạo cấu trúc Express hoàn chỉnh, bảo mật với Helmet, CORS, Cookie-parser, Rate-limiter. | **Đạt** |
 | **Backend** | Kết nối DB | Kết nối MongoDB thành công (hỗ trợ cả Local và MongoDB Atlas đám mây). | **Đạt** |
@@ -55,11 +57,11 @@ ket_noi_hv_gv/
 │       │   ├── rateLimiter.middleware.js # Giới hạn tần suất gọi chống brute-force
 │       │   └── validate.middleware.js # Kiểm tra dữ liệu đầu vào bằng Joi
 │       ├── models/
-│       │   ├── index.js        # Điểm tập trung xuất toàn bộ 16 models
+│       │   ├── index.js        # Điểm tập trung xuất toàn bộ 19 models
 │       │   ├── user.model.js   # Bảng users (bcrypt, soft delete, status, failed count)
-│       │   ├── profile.model.js# StudentProfile, TutorProfile, TutorDocument, Center
+│       │   ├── profile.model.js# StudentProfile, TutorProfile, TutorDocument
 │       │   ├── subject.model.js# Subject, TutorSubject, TutorAvailability
-│       │   ├── request.model.js# ClassRequest, CenterJob
+│       │   ├── request.model.js# ClassRequest
 │       │   ├── match.model.js  # Application, Match
 │       │   ├── interaction.model.js # Review, Conversation, Message, Notification, Report, Favorite
 │       │   └── security.model.js # OtpCode (TTL), RefreshToken, AuditLog
@@ -97,7 +99,7 @@ ket_noi_hv_gv/
 │       │   ├── auth/
 │       │   │   ├── ForgotPasswordPage.jsx # Quên mật khẩu qua OTP
 │       │   │   ├── LoginPage.jsx          # Đăng nhập sạch sẽ, chuyên nghiệp
-│       │   │   ├── RegisterPage.jsx       # Đăng ký 3 ô tinh gọn (Học viên/Gia sư/Trung tâm)
+│       │   │   ├── RegisterPage.jsx       # Đăng ký 3 ô tinh gọn (Học viên/Gia sư)
 │       │   │   └── VerifyOtpPage.jsx      # Nhập mã OTP 6 số (đếm ngược 5 phút)
 │       │   ├── dashboard/
 │       │   │   └── DashboardPage.jsx      # Bảng điều khiển người dùng thực tế
@@ -125,13 +127,12 @@ ket_noi_hv_gv/
 
 ## 4. Thiết kế Cơ sở dữ liệu (ERD) hoàn chỉnh
 
-Dưới đây là sơ đồ quan hệ giữa 16 thực thể trong hệ thống theo đúng mục 7 của tài liệu:
+Dưới đây là sơ đồ các quan hệ chính giữa các thực thể trong phạm vi học viên và gia sư:
 
 ```mermaid
 erDiagram
     USERS ||--o| STUDENT_PROFILES : "1 - 1"
     USERS ||--o| TUTOR_PROFILES : "1 - 1"
-    USERS ||--o| CENTERS : "1 - 1"
     USERS ||--o{ TUTOR_DOCUMENTS : "tải lên"
     USERS ||--o{ REFRESH_TOKENS : "sở hữu"
     USERS ||--o{ OTP_CODES : "nhận mã"
@@ -143,12 +144,11 @@ erDiagram
     
     USERS ||--o{ CLASS_REQUESTS : "đăng tin tìm gia sư"
     SUBJECTS ||--o{ CLASS_REQUESTS : "môn học"
-    USERS ||--o{ CENTER_JOBS : "trung tâm đăng tuyển"
     
     USERS ||--o{ APPLICATIONS : "gia sư ứng tuyển"
     CLASS_REQUESTS ||--o{ APPLICATIONS : "nhận đơn"
     
-    USERS ||--o{ MATCHES : "kết nối học viên / trung tâm"
+    USERS ||--o{ MATCHES : "kết nối học viên"
     TUTOR_PROFILES ||--o{ MATCHES : "gia sư dạy"
     
     MATCHES ||--o{ REVIEWS : "đánh giá lớp học"
@@ -189,7 +189,7 @@ erDiagram
 | Phương thức | Đường dẫn API | Quyền hạn | Chức năng chi tiết |
 | :--- | :--- | :--- | :--- |
 | `GET` | `/api/v1/health` | Public | Kiểm tra trạng thái máy chủ Backend |
-| `POST` | `/api/v1/auth/register` | Public | Đăng ký tài khoản (Học viên / Gia sư / Trung tâm), tự khởi tạo Profile, gửi mã OTP |
+| `POST` | `/api/v1/auth/register` | Public | Đăng ký tài khoản (Học viên / Gia sư), tự khởi tạo Profile, gửi mã OTP |
 | `POST` | `/api/v1/auth/verify-otp` | Public | Xác thực mã OTP 6 số để kích hoạt tài khoản |
 | `POST` | `/api/v1/auth/resend-otp` | Public | Gửi lại mã OTP mới (thời hạn 5 phút) |
 | `POST` | `/api/v1/auth/login` | Public | Đăng nhập: Cấp Access Token JWT (15m) & Set-Cookie HttpOnly Refresh Token (7d) |
@@ -231,10 +231,9 @@ erDiagram
    * Nâng cấp khối chính sách bảo mật trên trang chủ với nền gradient cao cấp `Slate-950/Blue-950`, hiệu ứng ánh sáng phát quang mờ và 3 thẻ tính năng Glassmorphism (Kính mờ) trực quan.
 3. **Tinh gọn Form Đăng ký:**
    * Form chỉ gồm 3 ô nhập nhanh gọn: **Email**, **Số điện thoại**, **Mật khẩu** (có icon 👁️ bật/tắt hiển thị mật khẩu).
-   * 3 thẻ chọn vai trò trực quan, có mô tả mục đích:
+   * 2 thẻ chọn vai trò trực quan, có mô tả mục đích:
      * 🎓 **Học viên:** Tìm người dạy kèm
      * 👨‍🏫 **Gia sư:** Nhận lớp dạy kèm
-     * 🏫 **Trung tâm:** Tuyển giáo viên / gia sư
 4. **Kích thước chữ to rõ, dễ nhìn:**
    * Tăng kích thước phông chữ cơ sở lên `16px`, khoảng cách dòng thoáng đãng, các nút bấm to bản giúp đọc và thao tác thuận tiện trên cả máy tính lẫn điện thoại.
 5. **Giao diện thực tế, sạch sẽ:**

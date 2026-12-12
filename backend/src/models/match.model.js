@@ -17,13 +17,13 @@ const applicationSchema = new mongoose.Schema(
       required: true,
       index: true,
     },
-    // đối tượng ứng tuyển: lớp của học viên (class_request) hoặc tin trung tâm (center_job)
+    // đối tượng ứng tuyển: lớp của học viên (class_request)
     target_type: {
       type: String,
-      enum: ['class_request', 'center_job'],
+      enum: ['class_request'],
       required: true,
     },
-    // id của bài đăng lớp học hoặc việc làm
+    // id của bài đăng lớp học
     target_id: {
       type: mongoose.Schema.Types.ObjectId,
       required: true,
@@ -35,7 +35,7 @@ const applicationSchema = new mongoose.Schema(
       default: '',
     },
     // trạng thái xử lý đơn ứng tuyển:
-    // - pending: đang chờ học viên/trung tâm xem xét
+    // - pending: đang chờ học viên xem xét
     // - accepted: đã được chấp nhận (tiến hành kết nối tạo lớp học)
     // - rejected: bị từ chối
     status: {
@@ -58,15 +58,11 @@ applicationSchema.index({ tutor_id: 1, target_type: 1, target_id: 1 }, { unique:
 // ==========================================
 const matchSchema = new mongoose.Schema(
   {
-    // bên tuyển: có thể là học viên hoặc trung tâm
+    // học viên tham gia lớp học
     student_id: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'User',
-      index: true,
-    },
-    center_id: {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: 'User',
+      required: true,
       index: true,
     },
     // gia sư phụ trách dạy
@@ -76,7 +72,7 @@ const matchSchema = new mongoose.Schema(
       required: true,
       index: true,
     },
-    // nguồn gốc phát sinh lớp (id của class_request hoặc center_job)
+    // nguồn gốc phát sinh lớp (id của class_request)
     source_id: {
       type: mongoose.Schema.Types.ObjectId,
       required: true,

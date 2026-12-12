@@ -1,0 +1,1661 @@
+﻿WEBSITE KẾT NỐI GIA SƯ & HỌC VIÊN
+
+
+1. Tổng quan
+1.1. Mục đích
+- Kết nối gia sư và học viên với nhau đúng nhu cầu và trình độ của hai bên.
+- Giúp gia sư tìm trung tâm để giảng dạy, giúp người dùng tìm gia sư về dạy tại nhà, tiết kiệm chi phí trung gian.
+- Kiểm duyệt thông tin trước khi tài khoản và bài đăng được hiển thị.
+- Bảo mật thông tin khách hàng và gia sư.
+- Kiểm tra kỹ ở backend và quản lý hồ sơ chặt chẽ.
+1.2. Tác nhân (Actor)
+
+
+Tác nhân
+	Mô tả
+	Khách vãng lai
+	Xem trang chủ, tìm kiếm gia sư/lớp ở mức công khai (thông tin liên hệ bị ẩn)
+	Học viên / Phụ huynh
+	Đăng yêu cầu tìm gia sư, chọn gia sư, học, đánh giá
+	Gia sư
+	Tạo hồ sơ, xác minh giấy tờ, ứng tuyển lớp hoặc tin tuyển của trung tâm
+	Trung tâm
+	Đăng tin tuyển gia sư, duyệt ứng viên
+	Admin / Kiểm duyệt viên
+	Duyệt hồ sơ và tin đăng, quản lý người dùng, xử lý tố cáo, thống kê
+	
+
+
+
+Thành phần
+	Công nghệ
+	Frontend
+	React + Vite, React Router, Redux Toolkit / React Query, TailwindCSS / Ant Design, Axios, React Hook Form + Zod, socket.io-client
+	Backend
+	Node.js + Express, JWT, scrypt, Joi/Zod, helmet, cors, express-rate-limit, multer, Socket.IO
+	CSDL
+	MongoDB (Mongoose) hoặc PostgreSQL (Prisma)
+	Lưu trữ file
+	Cloudinary / AWS S3 (bucket riêng tư, signed URL)
+	Khác
+	Nodemailer (OTP/email), GitHub, Postman, Figma, Jira/Trello
+	
+
+1.3. Công nghệ
+2. Kiến trúc hệ thống & phân chia Frontend / Backend
+2.1. Kiến trúc tổng thể (3 tầng)
+  
+
+2.2. Frontend 
+
+
+Nhóm việc
+	Chi tiết
+	Giao diện
+	Xây dựng các trang, layout theo vai trò (Khách, Học viên, Gia sư, Trung tâm, Admin), responsive
+	Form & kiểm tra sơ bộ
+	Form đăng ký, hồ sơ, đăng tin…; kiểm tra định dạng ngay trên form (email, SĐT, độ dài mật khẩu) để báo lỗi nhanh cho người dùng
+	Gọi API
+	Dùng Axios gửi request tới Backend, hiển thị kết quả, loading, thông báo lỗi
+	Quản lý đăng nhập
+	Lưu access token trong bộ nhớ (Redux), tự gọi /auth/refresh khi token hết hạn, đăng xuất
+	Điều hướng
+	React Router, ProtectedRoute / RoleRoute chặn trang theo vai trò (chỉ để trải nghiệm, Backend vẫn kiểm tra lại)
+	Tìm kiếm & lọc thông tin
+	Bộ lọc, phân trang, sắp xếp; gửi tham số lọc lên API
+	Upload
+	Chọn file, xem trước, kiểm tra loại/dung lượng, gửi multipart/form-data
+	Realtime
+	Kết nối Socket.IO cho chat và thông báo
+	Hiển thị dữ liệu nhạy cảm
+	Chỉ hiển thị những gì Backend trả về (Backend đã che sẵn SĐT/email khi chưa kết nối)
+	
+
+
+
+        
+
+
+
+
+2.3. Backend 
+
+
+Nhóm việc
+	Chi tiết
+	API
+	Cung cấp REST API /api/v1/... cho tất cả chức năng
+	Xác thực
+	Đăng ký, OTP, đăng nhập, cấp/thu hồi JWT, băm mật khẩu bcrypt
+	Phân quyền
+	Middleware kiểm tra vai trò (RBAC) và quyền sở hữu tài nguyên
+	Validate
+	Kiểm tra lại toàn bộ dữ liệu vào bằng Joi/Zod (kể cả khi FE đã kiểm tra)
+	Nghiệp vụ
+	Luồng duyệt hồ sơ/tin đăng, ứng tuyển, ghép đôi, tạo lớp, đánh giá, chuyển trạng thái
+	Thuật toán gợi ý
+	Tính điểm phù hợp giữa gia sư và yêu cầu học viên
+	Bảo mật dữ liệu
+	Mã hóa CCCD/địa chỉ (AES-256), che SĐT/email khi chưa kết nối, signed URL cho file
+	Lưu trữ
+	Làm việc với CSDL và kho file
+	Realtime
+	Server Socket.IO cho chat, đẩy thông báo
+	Giám sát
+	Audit log, rate limit, xử lý lỗi tập trung
+	
+
+
+
+
+
+
+
+
+
+
+
+2.4. Cấu trúc thư mục
+  
+
+
+
+
+
+
+
+
+
+
+
+
+
+3. Kết nối Frontend – Backend
+3.1. Cơ chế kết nối
+Thành phần
+	Cách làm
+	Giao thức
+	REST API qua HTTPS, dữ liệu dạng JSON; upload file dùng multipart/form-data
+	Địa chỉ
+	https://api.<domain>/api/v1/... – FE đọc từ biến môi trường VITE_API_URL
+	Thư viện FE
+	Axios instance chung (axiosClient) có baseURL, withCredentials: true
+	Xác thực
+	Access token (JWT, sống 15 phút) gửi qua header Authorization: Bearer <token>; refresh token (7 ngày) nằm trong cookie httpOnly; Secure; SameSite=Strict
+	Tự làm mới token
+	Interceptor của Axios: nếu nhận 401 → gọi POST /auth/refresh → lấy token mới → gửi lại request cũ; nếu refresh thất bại → đăng xuất
+	CORS
+	BE chỉ cho phép origin của FE (CLIENT_URL), cho phép gửi cookie
+	Realtime
+	Socket.IO: FE kết nối kèm auth: { token }, BE xác thực token trước khi cho vào phòng chat
+	Phân trang
+	Query ?page=1&limit=10&sort=-createdAt, BE trả { items, total, page, limit }
+	
+
+
+
+
+
+
+
+
+
+
+
+
+
+3.2. Định dạng dữ liệu trao đổi
+
+
+Thành công
+{ "success": true, "message": "Đăng nhập thành công", "data": { ... } }
+Lỗi
+{ "success": false, "error": { "code": "VALIDATION_ERROR", "message": "Dữ liệu không hợp lệ",
+ "details": [ { "field": "email", "message": "Email không đúng định dạng" } ] } }
+
+
+Mã HTTP
+	Ý nghĩa
+	FE xử lý
+	200 / 201
+	Thành công / Đã tạo
+	Hiển thị dữ liệu, thông báo thành công
+	400
+	Dữ liệu sai
+	Hiện lỗi dưới từng ô của form (details)
+	401
+	Chưa đăng nhập / token hết hạn
+	Tự refresh token, thất bại thì chuyển trang đăng nhập
+	403
+	Không có quyền
+	Hiện trang “Không có quyền truy cập”
+	404
+	Không tìm thấy
+	Hiện trang 404
+	409
+	Trùng dữ liệu (email đã tồn tại, đã ứng tuyển…)
+	Hiện thông báo
+	429
+	Gửi quá nhiều yêu cầu
+	Báo “Thử lại sau”
+	500
+	Lỗi máy chủ
+	Báo lỗi chung, không hiện chi tiết
+	
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+3.3. Danh sách API và các trường dữ liệu
+Quyền: Public = không cần đăng nhập · Auth = mọi người đã đăng nhập · HV / GS / TT / AD = Học viên / Gia sư / Trung tâm / Admin · Chủ = chủ sở hữu tài nguyên
+a) Xác thực (Auth)
+Method
+	Endpoint
+	Quyền
+	Dữ liệu gửi (FE → BE)
+	Dữ liệu trả (BE → FE)
+	Trang FE
+	POST
+	/auth/register
+	Public
+	email, phone, password, role, agreeTerms
+	userId, status
+	Đăng ký
+	POST
+	/auth/verify-otp
+	Public
+	email, otp
+	verified
+	Xác thực OTP
+	POST
+	/auth/resend-otp
+	Public
+	email
+	message
+	Xác thực OTP
+	POST
+	/auth/login
+	Public
+	email, password
+	accessToken, user { id, role, fullName, avatar, status } + cookie refreshToken
+	Đăng nhập
+	POST
+	/auth/refresh
+	Cookie
+	(refreshToken trong cookie)
+	accessToken
+	(Interceptor)
+	POST
+	/auth/logout
+	Auth
+	–
+	message
+	Header
+	POST
+	/auth/forgot-password
+	Public
+	email
+	message
+	Quên mật khẩu
+	POST
+	/auth/reset-password
+	Public
+	token, newPassword
+	message
+	Đặt lại mật khẩu
+	PUT
+	/auth/change-password
+	Auth
+	oldPassword, newPassword
+	message
+	Cài đặt tài khoản
+	GET
+	/users/me
+	Auth
+	–
+	id, email, role, status, profile
+	Mọi trang sau đăng nhập
+	b) Hồ sơ & xác minh
+
+
+
+
+Method
+	Endpoint
+	Quyền
+	Dữ liệu gửi
+	Dữ liệu trả
+	Trang FE
+	GET / PUT
+	/students/me
+	HV
+	fullName, avatar, dob, gender, gradeLevel, province, district, addressDetail, learningGoal
+	Hồ sơ HV
+	Hồ sơ học viên
+	GET / PUT
+	/tutors/me
+	GS
+	fullName, avatar, dob, gender, idCardNo, university, major, degree, occupation, experienceYears, bio, teachingMode, teachingAreas, rateMin, rateMax
+	Hồ sơ GS + verificationStatus (idCardNo đã che: ******1234)
+	Hồ sơ gia sư
+	POST
+	/tutors/me/documents
+	GS
+	type, file (multipart)
+	id, type, status
+	Giấy tờ xác minh
+	GET
+	/tutors/me/documents
+	GS
+	–
+	[ id, type, status, rejectReason ] (không trả đường dẫn file gốc)
+	Giấy tờ xác minh
+	PUT
+	/tutors/me/subjects
+	GS
+	[ subjectId, level, pricePerSession ]
+	Danh sách môn
+	Môn & học phí
+	PUT
+	/tutors/me/availability
+	GS
+	[ dayOfWeek, startTime, endTime ]
+	Danh sách lịch
+	Lịch rảnh
+	GET / PUT
+	/centers/me
+	TT
+	name, businessLicenseNo, address, phone, description, logo
+	Hồ sơ TT
+	Hồ sơ trung tâm
+	POST
+	/centers/me/license
+	TT
+	file (multipart)
+	id, status
+	Hồ sơ trung tâm
+	
+
+
+
+
+
+c) Tìm kiếm & tin đăng
+Method
+	Endpoint
+	Quyền
+	Dữ liệu gửi
+	Dữ liệu trả
+	Trang FE
+	GET
+	/subjects
+	Public
+	–
+	[ id, name, level ]
+	Bộ lọc, form
+	GET
+	/tutors
+	Public
+	subject, level, province, mode, priceMin, priceMax, gender, minRating, page, limit, sort
+	items [ id, fullName, avatar, university, subjects, rateMin, rateMax, ratingAvg, ratingCount, teachingMode, province ], total
+	Tìm gia sư
+	GET
+	/tutors/:id
+	Public
+	–
+	Hồ sơ công khai (không có phone, email, idCardNo, địa chỉ) + reviews
+	Chi tiết gia sư
+	POST
+	/class-requests
+	HV
+	subjectId, level, currentLevelDesc, mode, province, district, budget, sessionsPerWeek, preferredSchedule, tutorGenderPref, description
+	id, status = pending_review
+	Đăng yêu cầu
+	GET
+	/class-requests
+	Public / GS
+	subject, province, mode, budgetMin, page, limit
+	items (chỉ tin open, ẩn địa chỉ chi tiết), total
+	Tìm lớp
+	GET
+	/class-requests/mine
+	HV
+	status
+	Tin của tôi + số ứng viên
+	Yêu cầu của tôi
+	PUT / DELETE
+	/class-requests/:id
+	Chủ
+	Các trường như POST
+	Tin đã sửa (quay lại pending_review)
+	Yêu cầu của tôi
+	GET
+	/class-requests/:id/suggestions
+	Chủ
+	–
+	[ tutorId, fullName, score, lý do phù hợp ]
+	Gợi ý gia sư
+	POST
+	/center-jobs
+	TT
+	subjectId, level, salary, requirements, location, schedule, quantity, deadline
+	id, status = pending_review
+	Đăng tin tuyển
+	GET
+	/center-jobs
+	Public / GS
+	subject, province, salaryMin, page
+	items, total
+	Việc làm tại trung tâm
+	
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+d) Kết nối & lớp học
+Method
+	Endpoint
+	Quyền
+	Dữ liệu gửi
+	Dữ liệu trả
+	Trang FE
+	POST
+	/applications
+	GS (đã duyệt)
+	targetType (request/job), targetId, message
+	id, status = pending
+	Chi tiết lớp / tin
+	GET
+	/applications/mine
+	GS
+	status
+	Danh sách ứng tuyển
+	Ứng tuyển của tôi
+	GET
+	/class-requests/:id/applications
+	Chủ
+	–
+	[ applicationId, tutor (hồ sơ công khai), message ]
+	Quản lý ứng viên
+	PATCH
+	/applications/:id
+	Chủ tin
+	action (accept/reject), reason
+	status, matchId
+	Quản lý ứng viên
+	GET
+	/matches/mine
+	Auth
+	status
+	Danh sách lớp
+	Lớp của tôi
+	GET
+	/matches/:id
+	Thành viên lớp
+	–
+	Chi tiết lớp + thông tin liên hệ (phone, email, address) – chỉ trả cho 2 bên
+	Chi tiết lớp
+	PATCH
+	/matches/:id
+	Thành viên lớp
+	action (confirm_trial/finish/cancel), reason
+	status
+	Chi tiết lớp
+	
+
+
+
+
+
+
+
+
+
+
+
+
+
+e) Tương tác
+Method
+	Endpoint
+	Quyền
+	Dữ liệu gửi
+	Dữ liệu trả
+	Trang FE
+	GET
+	/conversations
+	Auth
+	–
+	[ id, partner, lastMessage, unread ]
+	Tin nhắn
+	GET
+	/conversations/:id/messages
+	Thành viên
+	before, limit
+	[ id, senderId, content, createdAt ]
+	Tin nhắn
+	Socket
+	send_message / new_message
+	Thành viên
+	conversationId, content
+	id, senderId, content, createdAt
+	Tin nhắn
+	GET
+	/notifications
+	Auth
+	page
+	[ id, type, content, link, isRead ]
+	Chuông thông báo
+	PATCH
+	/notifications/:id/read
+	Chủ
+	–
+	isRead
+	Chuông thông báo
+	POST
+	/reviews
+	HV/TT của lớp
+	matchId, rating, comment
+	id
+	Chi tiết lớp
+	GET
+	/tutors/:id/reviews
+	Public
+	page
+	[ rating, comment, reviewerName (che bớt), createdAt ]
+	Chi tiết gia sư
+	POST
+	/reports
+	Auth
+	targetType, targetId, reason, evidence
+	id
+	Nút “Tố cáo”
+	POST / DELETE / GET
+	/favorites
+	Auth
+	targetType, targetId
+	Danh sách đã lưu
+	Đã lưu
+	
+
+
+
+
+
+
+
+
+
+f) Quản trị
+Method
+	Endpoint
+	Quyền
+	Dữ liệu gửi
+	Dữ liệu trả
+	Trang FE
+	GET
+	/admin/verifications
+	AD
+	type (tutor/center), status, page
+	Danh sách chờ duyệt
+	Duyệt hồ sơ
+	GET
+	/admin/verifications/:userId
+	AD
+	–
+	Hồ sơ đầy đủ + giấy tờ (signed URL hết hạn sau 5 phút); ghi audit log
+	Chi tiết duyệt
+	PATCH
+	/admin/verifications/:userId
+	AD
+	action (approve/reject), reason
+	verificationStatus
+	Chi tiết duyệt
+	GET
+	/admin/posts
+	AD
+	type, status = pending_review
+	Danh sách tin chờ duyệt
+	Duyệt tin
+	PATCH
+	/admin/posts/:type/:id
+	AD
+	action, reason
+	status
+	Duyệt tin
+	GET
+	/admin/users
+	AD
+	role, status, q, page
+	Danh sách người dùng (email/SĐT che một phần)
+	Người dùng
+	PATCH
+	/admin/users/:id
+	AD
+	status (active/locked), reason
+	status
+	Người dùng
+	GET / PATCH
+	/admin/reports
+	AD
+	status, resolution
+	Danh sách / kết quả xử lý
+	Tố cáo
+	CRUD
+	/admin/subjects
+	AD
+	name, level
+	Môn học
+	Danh mục môn
+	GET
+	/admin/stats
+	AD
+	from, to
+	users, matches, approvalRate, posts theo thời gian
+	Dashboard
+	GET
+	/admin/audit-logs
+	AD
+	actor, action, from, to, page
+	Danh sách log
+	Nhật ký hệ thống
+	3.4. Ví dụ luồng kết nối đầy đủ
+
+
+  
+
+4. Sơ đồ phân rã chức năng (BFD)
+4.1. Sơ đồ chức năng tổng thể (nghiệp vụ)
+                         
+4.2. Sơ đồ chức năng phía FRONTEND (theo trang / vai trò)
+  
+
+
+
+
+
+
+
+
+
+4.3. Sơ đồ chức năng phía BACKEND (theo module xử lý)
+  
+
+
+
+
+
+
+
+
+
+
+
+5. Thuộc tính của từng chức năng trong sơ đồ
+Mỗi chức năng gồm: Mã · Tên · Tác nhân · Mô tả · Dữ liệu vào · Dữ liệu ra · Ràng buộc/bảo mật · Ưu tiên
+5.1. Nhóm 1 – Tài khoản & Bảo mật
+Mã
+	Tên
+	Tác nhân
+	Mô tả
+	Dữ liệu vào
+	Dữ liệu ra
+	Ràng buộc / Bảo mật
+	Ưu tiên
+	1.1
+	Đăng ký
+	Khách
+	Tạo tài khoản theo vai trò HV / GS / TT
+	email, phone, password, role, đồng ý điều khoản
+	Tài khoản pending
+	Email/SĐT duy nhất, mật khẩu ≥ 8 ký tự, bcrypt
+	Cao
+	1.2
+	Xác thực email/OTP
+	Người dùng
+	Gửi mã OTP để kích hoạt
+	email, otp
+	email_verified = true
+	OTP hết hạn sau 5 phút, giới hạn số lần gửi
+	Cao
+	1.3
+	Đăng nhập
+	Người dùng
+	Cấp access/refresh token
+	email, password
+	JWT access + refresh (cookie httpOnly)
+	Rate limit, khóa tạm sau 5 lần sai
+	Cao
+	1.4
+	Quên/đổi mật khẩu
+	Người dùng
+	Đặt lại mật khẩu qua email
+	email / mật khẩu cũ + mới
+	Mật khẩu mới
+	Token reset dùng một lần, thu hồi các phiên cũ
+	Cao
+	1.5
+	Phân quyền RBAC
+	Hệ thống
+	Kiểm tra vai trò và quyền sở hữu dữ liệu
+	token, route
+	Cho phép / 403
+	Kiểm tra ở middleware backend
+	Cao
+	1.6
+	Quản lý phiên
+	Người dùng
+	Đăng xuất, đăng xuất mọi thiết bị
+	refresh token
+	Token bị thu hồi
+	Lưu hash của refresh token
+	TB
+	
+
+5.2. Nhóm 2 – Hồ sơ & Xác minh
+Mã
+	Tên
+	Tác nhân
+	Mô tả
+	Dữ liệu vào
+	Dữ liệu ra
+	Ràng buộc / Bảo mật
+	Ưu tiên
+	2.1
+	Hồ sơ học viên
+	HV
+	Cập nhật thông tin cá nhân và trình độ
+	họ tên, ảnh, ngày sinh, lớp/trình độ, khu vực, mục tiêu
+	Hồ sơ HV
+	Địa chỉ chi tiết được mã hóa
+	Cao
+	2.2
+	Hồ sơ gia sư
+	GS
+	Cập nhật học vấn, kinh nghiệm, giới thiệu
+	họ tên, trường, chuyên ngành, bằng cấp, kinh nghiệm, bio, hình thức dạy
+	Hồ sơ GS
+	Chỉ hiển thị công khai khi đã approved
+	Cao
+	2.3
+	Hồ sơ trung tâm
+	TT
+	Thông tin trung tâm
+	tên, mã GPKD, địa chỉ, mô tả, logo
+	Hồ sơ TT
+	Phải được duyệt mới đăng tin
+	Cao
+	2.4
+	Upload giấy tờ
+	GS, TT
+	Tải CCCD, bằng cấp, thẻ SV, GPKD
+	file (jpg/png/pdf ≤ 5MB), loại giấy tờ
+	Giấy tờ pending
+	Kho riêng tư, signed URL, kiểm tra MIME
+	Cao
+	2.5
+	Lịch rảnh
+	GS
+	Khai báo khung giờ có thể dạy
+	thứ, giờ bắt đầu, giờ kết thúc
+	Danh sách lịch
+	Không cho trùng lặp
+	TB
+	2.6
+	Môn & học phí
+	GS
+	Chọn môn, cấp độ, giá mỗi buổi
+	subject_id, level, price
+	tutor_subjects
+	Giá nằm trong khoảng hợp lệ
+	Cao
+	2.7
+	Trạng thái xác minh
+	GS, TT
+	Xem kết quả duyệt và lý do từ chối
+	–
+	pending / approved / rejected
+	–
+	TB
+	
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+5.3. Nhóm 3 – Đăng tin & Tìm kiếm
+Mã
+	Tên
+	Tác nhân
+	Mô tả
+	Dữ liệu vào
+	Dữ liệu ra
+	Ràng buộc / Bảo mật
+	Ưu tiên
+	3.1
+	HV đăng yêu cầu
+	HV
+	Đăng nhu cầu tìm gia sư
+	môn, cấp độ, trình độ hiện tại, hình thức, khu vực, ngân sách, số buổi/tuần, lịch, yêu cầu giới tính GS
+	Tin pending_review
+	Phải được duyệt mới hiển thị
+	Cao
+	3.2
+	TT đăng tin tuyển
+	TT
+	Tuyển gia sư cho trung tâm
+	môn, cấp độ, lương, yêu cầu, địa điểm, lịch, số lượng, hạn
+	Tin pending_review
+	TT phải đã được xác minh
+	TB
+	3.3
+	Tìm gia sư
+	Khách, HV, TT
+	Lọc gia sư
+	môn, cấp độ, khu vực, giá, hình thức, giới tính, rating
+	Danh sách GS (phân trang)
+	Chỉ GS approved, ẩn SĐT/email
+	Cao
+	3.4
+	Tìm lớp / việc làm
+	GS
+	Lọc lớp của HV và tin của TT
+	môn, khu vực, mức lương
+	Danh sách tin
+	Chỉ tin open
+	Cao
+	3.5
+	Xem chi tiết
+	Tất cả
+	Xem hồ sơ GS hoặc tin đăng
+	id
+	Chi tiết (đã che thông tin nhạy cảm)
+	Thông tin liên hệ chỉ lộ khi đã match
+	Cao
+	5.4. Nhóm 4 – Kết nối & Lớp học
+Mã
+	Tên
+	Tác nhân
+	Mô tả
+	Dữ liệu vào
+	Dữ liệu ra
+	Ràng buộc / Bảo mật
+	Ưu tiên
+	4.1
+	Gia sư ứng tuyển
+	GS
+	Ứng tuyển vào lớp hoặc tin TT
+	target_type, target_id, lời nhắn
+	Application pending
+	Mỗi GS chỉ ứng tuyển 1 lần mỗi tin, GS phải approved
+	Cao
+	4.2
+	Duyệt ứng viên
+	HV, TT
+	Chấp nhận hoặc từ chối gia sư
+	application_id, quyết định
+	Tạo match / từ chối
+	Chỉ chủ tin mới được duyệt
+	Cao
+	4.3
+	Gợi ý ghép đôi
+	Hệ thống
+	Tính điểm phù hợp giữa GS và yêu cầu
+	yêu cầu HV, hồ sơ GS
+	Top N gợi ý
+	Tiêu chí: môn/cấp độ, khu vực/hình thức, ngân sách, lịch trùng, rating
+	TB
+	4.4
+	Học thử
+	HV, GS
+	Đặt buổi học thử, xác nhận sau buổi
+	match_id, ngày học thử
+	trial → active / cancelled
+	–
+	TB
+	4.5
+	Quản lý lớp
+	HV, GS, TT
+	Xem các lớp đang học/dạy
+	–
+	Danh sách match
+	Chỉ các bên liên quan được xem
+	Cao
+	4.6
+	Kết thúc / hủy lớp
+	HV, GS
+	Đóng lớp, kèm lý do
+	match_id, lý do
+	finished / cancelled
+	Ghi log
+	TB
+	
+
+5.5. Nhóm 5 – Tương tác & Đánh giá
+Mã
+	Tên
+	Tác nhân
+	Mô tả
+	Dữ liệu vào
+	Dữ liệu ra
+	Ràng buộc / Bảo mật
+	Ưu tiên
+	5.1
+	Chat
+	HV, GS, TT
+	Nhắn tin realtime (Socket.IO)
+	conversation id, nội dung, file
+	Tin nhắn
+	Chỉ người tham gia được đọc, lọc XSS
+	TB
+	5.2
+	Thông báo
+	Tất cả
+	Báo duyệt hồ sơ, có ứng tuyển, có tin nhắn
+	sự kiện hệ thống
+	Notification
+	–
+	TB
+	5.3
+	Đánh giá
+	HV, TT
+	Chấm sao và nhận xét gia sư
+	match_id, rating 1–5, comment
+	Review, cập nhật rating_avg
+	Chỉ đánh giá khi đã có match, mỗi match 1 lần
+	TB
+	5.4
+	Tố cáo
+	Tất cả
+	Báo cáo hồ sơ, tin đăng hoặc hành vi vi phạm
+	đối tượng, lý do, bằng chứng
+	Report pending
+	–
+	Thấp
+	5.5
+	Lưu / yêu thích
+	HV, GS
+	Lưu gia sư hoặc tin quan tâm
+	target_id
+	Danh sách đã lưu
+	–
+	Thấp
+	
+
+
+
+
+
+
+
+
+
+
+
+5.6. Nhóm 6 – Quản trị (Admin)
+Mã
+	Tên
+	Tác nhân
+	Mô tả
+	Dữ liệu vào
+	Dữ liệu ra
+	Ràng buộc / Bảo mật
+	Ưu tiên
+	6.1
+	Duyệt hồ sơ GS / TT
+	Admin
+	Xem giấy tờ, duyệt hoặc từ chối
+	profile_id, quyết định, lý do
+	approved / rejected
+	Ghi audit log mỗi lần xem giấy tờ
+	Cao
+	6.2
+	Duyệt tin đăng
+	Admin
+	Kiểm duyệt tin của HV/TT
+	post_id, quyết định
+	open / rejected
+	Lọc từ khóa tự động trước khi duyệt
+	Cao
+	6.3
+	Quản lý người dùng
+	Admin
+	Tìm kiếm, khóa/mở tài khoản
+	user_id, hành động
+	Trạng thái mới
+	Không xóa cứng dữ liệu
+	Cao
+	6.4
+	Xử lý tố cáo
+	Admin
+	Xem và xử lý báo cáo vi phạm
+	report_id, kết quả
+	resolved / rejected
+	–
+	TB
+	6.5
+	Danh mục môn học
+	Admin
+	Thêm, sửa, xóa môn và cấp độ
+	tên, cấp độ
+	subjects
+	–
+	TB
+	6.6
+	Thống kê
+	Admin
+	Số người dùng, số lớp kết nối, tỉ lệ duyệt, doanh thu
+	khoảng thời gian
+	Biểu đồ, báo cáo
+	–
+	Thấp
+	6.7
+	Nhật ký hệ thống
+	Admin
+	Tra cứu audit log
+	bộ lọc
+	Danh sách log
+	Chỉ admin cấp cao được xem
+	TB
+	
+
+
+
+6. Phân chia FE / BE theo từng chức năng
+Mã
+	Chức năng
+	FRONTEND làm
+	BACKEND làm
+	API
+	1.1
+	Đăng ký
+	Form chọn vai trò, kiểm tra định dạng email/SĐT/mật khẩu, checkbox điều khoản
+	Validate lại, kiểm tra trùng, băm bcrypt, tạo user pending, gửi OTP
+	POST /auth/register
+	1.2
+	Xác thực OTP
+	Ô nhập OTP, đếm ngược, nút gửi lại
+	Sinh OTP, lưu hash + hạn, kiểm tra, giới hạn số lần
+	POST /auth/verify-otp, /auth/resend-otp
+	1.3
+	Đăng nhập
+	Form, lưu accessToken vào store, chuyển trang theo role
+	Kiểm tra MK, rate limit, cấp JWT, set cookie refresh
+	POST /auth/login, /auth/refresh
+	1.4
+	Quên/đổi MK
+	Form nhập email, form mật khẩu mới
+	Sinh token reset 1 lần, gửi mail, đổi MK, thu hồi phiên
+	/auth/forgot-password, /auth/reset-password
+	1.5
+	Phân quyền
+	Ẩn menu, chặn route bằng RoleRoute (chỉ trải nghiệm)
+	Middleware auth + rbac + ownership trên mọi API (bảo vệ thật)
+	–
+	1.6
+	Quản lý phiên
+	Nút đăng xuất, xóa state
+	Thu hồi refresh token
+	POST /auth/logout
+	2.1–2.3
+	Hồ sơ HV/GS/TT
+	Form hồ sơ, xem trước ảnh đại diện
+	Validate, mã hóa CCCD/địa chỉ, che dữ liệu khi trả về, sửa thông tin quan trọng → quay lại chờ duyệt
+	/students/me, /tutors/me, /centers/me
+	2.4
+	Upload giấy tờ
+	Chọn file, kiểm tra loại/dung lượng, thanh tiến trình
+	multer kiểm tra MIME/kích thước, đổi tên file, lưu kho riêng tư
+	POST /tutors/me/documents
+	2.5–2.6
+	Lịch rảnh, môn & học phí
+	Bảng chọn lịch, chọn môn, nhập giá
+	Kiểm tra trùng giờ, khoảng giá hợp lệ
+	PUT /tutors/me/availability, /subjects
+	2.7
+	Trạng thái xác minh
+	Hiển thị badge trạng thái, lý do từ chối
+	Trả trạng thái, lý do
+	GET /tutors/me/documents
+	3.1–3.2
+	Đăng tin
+	Form đăng tin, chọn môn/khu vực
+	Validate, lọc từ khóa, lưu pending_review
+	POST /class-requests, /center-jobs
+	3.3–3.4
+	Tìm kiếm
+	Bộ lọc, debounce, phân trang, card kết quả
+	Truy vấn có index, chỉ trả bản ghi approved/open, che SĐT/email
+	GET /tutors, /class-requests, /center-jobs
+	3.5
+	Xem chi tiết
+	Trang chi tiết, nút ứng tuyển/lưu/tố cáo
+	Trả hồ sơ công khai, không trả trường nhạy cảm
+	GET /tutors/:id
+	4.1
+	Ứng tuyển
+	Nút ứng tuyển, ô lời nhắn
+	Kiểm tra GS đã duyệt, chưa ứng tuyển, tin còn mở
+	POST /applications
+	4.2
+	Duyệt ứng viên
+	Danh sách ứng viên, nút nhận/từ chối
+	Kiểm tra là chủ tin, tạo match + conversation, đóng tin, gửi thông báo
+	PATCH /applications/:id
+	4.3
+	Gợi ý ghép đôi
+	Hiển thị danh sách gợi ý + điểm phù hợp
+	Thuật toán tính điểm
+	GET /class-requests/:id/suggestions
+	4.4–4.6
+	Lớp học
+	Trang lớp của tôi, nút xác nhận học thử/kết thúc/hủy
+	Chuyển trạng thái hợp lệ, chỉ lúc này mới trả thông tin liên hệ
+	/matches
+	5.1
+	Chat
+	Giao diện chat, kết nối socket, cuộn tải thêm
+	Xác thực socket, kiểm tra thành viên, lọc XSS, lưu tin nhắn
+	Socket + /conversations
+	5.2
+	Thông báo
+	Chuông, số chưa đọc, danh sách
+	Tạo và đẩy thông báo qua socket
+	/notifications
+	5.3
+	Đánh giá
+	Form chấm sao
+	Kiểm tra đã có match, chưa đánh giá, cập nhật rating_avg
+	POST /reviews
+	5.4–5.5
+	Tố cáo, Lưu
+	Nút tố cáo / lưu
+	Lưu report / favorite
+	/reports, /favorites
+	6.1–6.2
+	Duyệt hồ sơ, tin
+	Danh sách chờ duyệt, xem giấy tờ, nút duyệt/từ chối
+	Tạo signed URL, đổi trạng thái, ghi audit log, gửi thông báo
+	/admin/verifications, /admin/posts
+	6.3–6.5
+	Người dùng, tố cáo, môn học
+	Bảng quản lý, tìm kiếm, nút khóa/mở
+	Đổi trạng thái, thu hồi phiên khi khóa
+	/admin/users, /admin/reports, /admin/subjects
+	6.6–6.7
+	Thống kê, nhật ký
+	Biểu đồ, bảng log
+	Truy vấn tổng hợp, lọc log
+	/admin/stats, /admin/audit-logs
+	
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+7. Thuộc tính các thực thể (CSDL)
+
+
+Thực thể
+	Thuộc tính
+	users
+	id, email   , password_hash  , phone   , role (student/tutor/center/admin), status (pending/active/locked), email_verified, failed_login_count, last_login, created_at, updated_at, deleted_at
+	student_profiles
+	user_id, full_name, avatar, dob, gender, grade_level, province, district, address_detail   , learning_goal
+	tutor_profiles
+	user_id, full_name, avatar, dob, gender, id_card_no  , university, major, degree, occupation, experience_years, bio, teaching_mode, teaching_areas, rate_min, rate_max, verification_status, rating_avg, rating_count
+	tutor_documents
+	id, tutor_id, type (CCCD/bằng cấp/thẻ SV/chứng chỉ), file_key   , status, reviewed_by, reviewed_at, reject_reason
+	centers
+	user_id, name, business_license_no, license_file_key  , address, phone   , description, logo, verification_status
+	subjects
+	id, name, level
+	tutor_subjects
+	tutor_id, subject_id, level, price_per_session
+	tutor_availability
+	id, tutor_id, day_of_week, start_time, end_time
+	class_requests
+	id, student_id, subject_id, level, current_level_desc, mode, province, district, budget, sessions_per_week, preferred_schedule, tutor_gender_pref, description, status, reviewed_by, created_at
+	center_jobs
+	id, center_id, subject_id, level, salary, requirements, location, schedule, quantity, status, deadline, reviewed_by
+	applications
+	id, tutor_id, target_type, target_id, message, status, created_at
+	matches
+	id, student_id / center_id, tutor_id, source_id, trial_date, start_date, fee, status (trial/active/finished/cancelled), cancel_reason
+	reviews
+	id, match_id, reviewer_id, reviewee_id, rating, comment, status
+	conversations / messages
+	id, match_id, participants, sender_id, content   , attachments, is_read, created_at
+	notifications
+	id, user_id, type, content, link, is_read, created_at
+	reports
+	id, reporter_id, target_type, target_id, reason, evidence, status, handled_by
+	favorites
+	id, user_id, target_type, target_id, created_at
+	payments (tùy chọn)
+	id, user_id, amount, method, transaction_id, status, created_at
+	audit_logs
+	id, actor_id, action, target_type, target_id, ip, user_agent, created_at
+	refresh_tokens / otp_codes
+	id, user_id, token_hash   , expires_at, revoked
+	  
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+8. Bảo mật theo từng tầng
+8.1. Tầng nào cần bảo mật?
+Tất cả các tầng đều cần, nhưng vai trò khác nhau:
+- Frontend chỉ hỗ trợ trải nghiệm và giảm rủi ro phía trình duyệt. Người dùng có thể sửa code FE hoặc gọi thẳng API bằng Postman, nên FE không phải lớp bảo vệ thật.
+
+
+- Backend (API + nghiệp vụ + CSDL + kho file) là nơi bắt buộc phải bảo mật. Mọi kiểm tra quyền và dữ liệu phải nằm ở đây.
+
+
+Tầng
+	Mức độ
+	Cần làm
+	1. Frontend (trình duyệt)
+	Hỗ trợ
+	Validate form để báo lỗi sớm; chặn route theo vai trò (chỉ để giao diện); lưu access token trong bộ nhớ, không lưu token/dữ liệu nhạy cảm trong localStorage; không dùng dangerouslySetInnerHTML (tránh XSS); không để khóa bí mật trong code FE / .env của Vite
+	2. Đường truyền
+	Bắt buộc
+	HTTPS/TLS cho cả API và WebSocket; HSTS; cookie httpOnly; Secure; SameSite=Strict; CORS chỉ cho origin của FE
+	3. API / Middleware (BE)
+	Bắt buộc – quan trọng nhất
+	Xác thực JWT mọi route riêng tư; RBAC theo vai trò; kiểm tra quyền sở hữu (GS A không sửa được hồ sơ GS B); validate mọi input (Joi/Zod); rate limit đăng nhập/OTP; helmet; chống NoSQL/SQL injection (sanitize, ORM); kiểm tra file upload; error handler không lộ stack trace
+	4. Nghiệp vụ / Service (BE)
+	Bắt buộc
+	Chỉ GS/TT approved mới hiển thị và ứng tuyển; chỉ tin open được tìm thấy; che SĐT/email/địa chỉ đến khi có match; kiểm tra chuyển trạng thái hợp lệ; ghi audit log khi duyệt và khi xem giấy tờ
+	5. Cơ sở dữ liệu
+	Bắt buộc
+	Băm mật khẩu bcrypt; mã hóa AES-256 cho CCCD, địa chỉ chi tiết; không trả password_hash ra API (select: false); tài khoản DB quyền tối thiểu, DB không mở ra Internet; backup được mã hóa; xóa mềm
+	6. Kho file
+	Bắt buộc
+	Bucket riêng tư; chỉ truy cập qua signed URL hết hạn 5 phút; đổi tên file ngẫu nhiên; chỉ admin và chủ hồ sơ được xem
+	7. Vận hành
+	Nên có
+	Khóa bí mật trong biến môi trường (.env không đưa lên Git); cập nhật thư viện (npm audit); log và giám sát
+	
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+8.2. Các trường dữ liệu cần bảo vệ
+Trường
+	Lưu ở CSDL
+	Khi trả về FE
+	Ai được xem
+	password
+	bcrypt hash
+	Không bao giờ trả
+	Không ai
+	phone, email
+	Lưu thường (có thể mã hóa)
+	Che (09******89, ng***@gmail.com) khi chưa match
+	Chủ tài khoản, bên đã match, admin
+	id_card_no (CCCD)
+	AES-256
+	Che ******1234
+	Chủ tài khoản, admin
+	address_detail
+	AES-256
+	Chỉ hiện tỉnh/quận khi chưa match
+	Chủ tài khoản, bên đã match
+	Giấy tờ (CCCD, bằng cấp, GPKD)
+	Kho file riêng tư
+	Signed URL 5 phút
+	Chủ hồ sơ, admin (có ghi log)
+	refresh token, OTP, token reset
+	Hash
+	Refresh token chỉ nằm trong cookie httpOnly
+	Hệ thống
+	Tin nhắn
+	Có thể mã hóa
+	Chỉ trả cho thành viên cuộc trò chuyện
+	Các bên trong cuộc trò chuyện
+	Audit log
+	Lưu thường
+	Chỉ cho admin
+	Admin
+	8.3. Pháp lý
+- Có điều khoản và đồng ý xử lý dữ liệu cá nhân khi đăng ký, theo Nghị định 13/2023/NĐ-CP.
+- Người dùng có quyền yêu cầu xem, sửa, xóa dữ liệu của mình.
+9. Yêu cầu phi chức năng khác
+9.1. Kiểm duyệt thông tin trước khi vào hệ thống
+1. Tài khoản gia sư/trung tâm mới ở trạng thái pending và không xuất hiện trong kết quả tìm kiếm.
+2. Gia sư tải lên CCCD và bằng cấp, trung tâm tải lên giấy phép kinh doanh. Admin duyệt hoặc từ chối, kèm lý do.
+3. Tin đăng của học viên và trung tâm phải qua duyệt (pending_review → open).
+9.2. Quản lý hồ sơ
+- Lưu lịch sử duyệt hồ sơ (ai duyệt, lúc nào, lý do).
+- Khi gia sư sửa thông tin quan trọng (bằng cấp, CCCD), hồ sơ quay lại trạng thái chờ duyệt.
+- Xóa mềm (soft delete), không xóa cứng dữ liệu.
+9.3. Hiệu năng & giao diện
+- Giao diện responsive (mobile / tablet / desktop).
+- Thời gian phản hồi API < 1 giây với các thao tác thông thường.
+- Tìm kiếm có phân trang, đánh index cho các trường lọc.
+10. Kế hoạch phát triển theo Agile Scrum
+10.1. Vai trò
+
+
+Vai trò
+	Số lượng
+	Nhiệm vụ
+	Product Owner
+	1
+	Quản lý Product Backlog, xác định ưu tiên, nghiệm thu
+	Scrum Master
+	1
+	Điều phối các sự kiện Scrum, gỡ vướng mắc cho nhóm
+	Development Team
+	3–5
+	Frontend (1–2), Backend (1–2), Tester (1)
+	10.2. Sự kiện Scrum
+- Sprint: 2 tuần
+- Sprint Planning: đầu sprint, chọn story từ backlog, chia task FE/BE
+- Daily Scrum: 15 phút mỗi ngày (hôm qua làm gì, hôm nay làm gì, vướng gì)
+- Sprint Review: demo cho PO cuối sprint
+- Sprint Retrospective: rút kinh nghiệm cuối sprint
+Cách FE và BE làm song song: đầu mỗi sprint hai bên thống nhất API contract (endpoint + trường dữ liệu như mục 3.3) và đưa vào Postman/Swagger. BE code API thật, FE dùng dữ liệu giả (mock) theo contract, sau đó ghép nối và test chung.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+10.3. Product Backlog
+ID
+	User story
+	Chức năng
+	Ưu tiên
+	Story point
+	US01
+	Là người dùng, tôi muốn đăng ký theo vai trò và xác thực email
+	1.1, 1.2
+	Cao
+	5
+	US02
+	Là người dùng, tôi muốn đăng nhập/đăng xuất, quên mật khẩu
+	1.3, 1.4, 1.6
+	Cao
+	5
+	US03
+	Là gia sư, tôi muốn tạo hồ sơ và tải giấy tờ lên để xác minh
+	2.2, 2.4, 2.7
+	Cao
+	8
+	US04
+	Là admin, tôi muốn duyệt hồ sơ gia sư/trung tâm
+	6.1
+	Cao
+	5
+	US05
+	Là học viên, tôi muốn đăng yêu cầu tìm gia sư
+	3.1
+	Cao
+	5
+	US06
+	Là học viên, tôi muốn tìm và lọc gia sư theo môn, khu vực, giá
+	3.3, 3.5
+	Cao
+	8
+	US07
+	Là gia sư, tôi muốn ứng tuyển vào lớp hoặc tin của trung tâm
+	3.4, 4.1
+	Cao
+	5
+	US08
+	Là học viên/TT, tôi muốn chấp nhận gia sư để tạo lớp
+	4.2, 4.5
+	Cao
+	5
+	US09
+	Là trung tâm, tôi muốn đăng tin tuyển gia sư
+	2.3, 3.2
+	TB
+	5
+	US10
+	Là admin, tôi muốn duyệt tin đăng
+	6.2
+	Cao
+	3
+	US11
+	Là người dùng, tôi muốn chat sau khi đã kết nối
+	5.1
+	TB
+	8
+	US12
+	Là hệ thống, tôi muốn gợi ý gia sư phù hợp
+	4.3
+	TB
+	8
+	US13
+	Là học viên, tôi muốn học thử và đánh giá gia sư
+	4.4, 5.3
+	TB
+	5
+	US14
+	Là người dùng, tôi muốn nhận thông báo
+	5.2
+	TB
+	5
+	US15
+	Là người dùng, tôi muốn tố cáo vi phạm; là admin, tôi muốn xử lý tố cáo
+	5.4, 6.4
+	Thấp
+	5
+	US16
+	Là admin, tôi muốn quản lý người dùng, môn học và xem nhật ký
+	6.3, 6.5, 6.7
+	TB
+	5
+	US17
+	Là admin, tôi muốn xem thống kê
+	6.6
+	Thấp
+	5
+	US18
+	Thanh toán phí kết nối / gói VIP (tùy chọn)
+	–
+	Thấp
+	8
+	
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+10.4. Lộ trình Sprint (~7 tuần) – phân công FE / BE
+Sprint
+	Thời gian
+	Mục tiêu
+	Backend
+	Frontend
+	Sprint 1 & 2
+	Tuần 1,2, 3
+	Chuẩn bị & Tài khoản & bảo mật (US01, US02)
+	Thiết kế ERD, API c
+ontract, khởi tạo Express, kết nối DB, cấu trúc thư mục, .env, API auth, bcrypt, JWT + refresh, OTP mail, middleware auth/rbac/validate, helmet, rate limit, CORS
+	Wireframe Figma, khởi tạo React + Vite, router, layout, axiosClient, Trang đăng ký/đăng nhập/OTP/quên MK, interceptor refresh token, ProtectedRoute/RoleRoute
+	Sprint 3
+	Tuần 3-4
+	Hồ sơ & kiểm duyệt (US03, US04)
+	API hồ sơ, mã hóa AES, upload multer + kho riêng tư, signed URL, API duyệt, audit log
+	Form hồ sơ HV/GS/TT, upload giấy tờ, trang admin duyệt hồ sơ
+	Sprint 4
+	Tuần 4-5
+	Đăng tin & tìm kiếm (US05, US09, US10, US06)
+	API tin đăng, lọc từ khóa, duyệt tin, API tìm kiếm + index + che dữ liệu
+	Form đăng tin, trang tìm gia sư/tìm lớp, bộ lọc, phân trang, trang chi tiết, admin duyệt tin
+	Sprint 5
+	Tuần 5-6
+	Kết nối (US07, US08, US12)
+	API ứng tuyển, duyệt ứng viên, tạo match, mở thông tin liên hệ, thuật toán gợi ý
+	Nút ứng tuyển, quản lý ứng viên, trang gợi ý, lớp của tôi
+	Sprint 6
+	Tuần 6-7
+	Tương tác (US11, US13, US14, US15)
+	Socket.IO chat + thông báo, API đánh giá, tố cáo
+	Giao diện chat, chuông thông báo, form đánh giá, nút tố cáo
+	Sprint 7
+	Tuần 7-8
+	Quản trị & hoàn thiện (US16, US17, US18)
+	API quản lý user/môn/log/thống kê, kiểm thử bảo mật OWASP, deploy
+	Trang admin còn lại, biểu 
+đồ thống kê, tối ưu giao diện, deploy
+	
+
+
+
+10.5. Definition of Done
+- Code đã được review và merge vào nhánh dev.
+- API có validate input, kiểm tra quyền, đúng API contract.
+- FE đã ghép API thật (không còn mock), xử lý đủ trạng thái loading/lỗi.
+- Có test (unit test / Postman collection).
+- Giao diện responsive, đúng thiết kế.
+- Không còn lỗi nghiêm trọng (critical/major).
+- PO đã chấp nhận trong buổi Sprint Review.
+10.6. Quy trình làm việc với Git
+- Repo gồm hai thư mục client/ (FE) và server/ (BE), hoặc hai repo riêng.
+- Nhánh: main (bản phát hành) ← dev (tích hợp) ← feature/<mã-US>-<fe|be>-<tên>
+- Mỗi story là một Pull Request, cần ít nhất 1 người review.
+- Commit theo chuẩn: feat:, fix:, docs:, refactor:...

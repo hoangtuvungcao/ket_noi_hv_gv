@@ -1,6 +1,6 @@
 /**
  * thành phần phân quyền theo vai trò (role route)
- * chỉ cho phép người dùng có vai trò phù hợp (student / tutor / center / admin) truy cập
+ * chỉ cho phép người dùng có vai trò phù hợp (student / tutor / admin) truy cập
  * nếu không đủ quyền sẽ chuyển hướng tới trang /unauthorized (403)
  */
 

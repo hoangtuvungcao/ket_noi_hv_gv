@@ -2,7 +2,7 @@
  * middleware xác thực jwt và phân quyền người dùng (rbac)
  * tuân thủ mục 1.5, 3.1 và bảo mật tầng 3 trong tài liệu đặc tả:
  * - access token (jwt, sống 15 phút) gửi qua header Authorization: Bearer <token>
- * - kiểm tra vai trò (student / tutor / center / admin)
+ * - kiểm tra vai trò (student / tutor / admin)
  * - kiểm tra quyền sở hữu tài nguyên (ownership)
  */
 
@@ -36,7 +36,8 @@ const authMiddleware = {
         return ApiResponse.error(res, 'phiên đăng nhập không hợp lệ', 'UNAUTHORIZED', null, 401);
       }
       const user = await User.findById(decoded.id);
-      if (!user || user.deleted_at || user.status === 'locked' || !user.email_verified) {
+      if (!user || user.deleted_at || user.status === 'locked' || !user.email_verified
+        || !User.schema.path('role').enumValues.includes(user.role)) {
         return ApiResponse.error(res, 'tài khoản không khả dụng', 'ACCOUNT_UNAVAILABLE', null, 403);
       }
       if (decoded.version !== (user.auth_version || 0)) {

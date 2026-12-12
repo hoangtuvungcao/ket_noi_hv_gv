@@ -1,5 +1,5 @@
 /**
- * mô hình dữ liệu tin đăng tìm gia sư của học viên và tin tuyển dụng của trung tâm
+ * mô hình dữ liệu tin đăng tìm gia sư của học viên
  * tuân thủ mục 7 và luồng kiểm duyệt mục 9.1
  */
 
@@ -85,7 +85,7 @@ const classRequestSchema = new mongoose.Schema(
     // - cancelled: học viên tự hủy tin
     status: {
       type: String,
-      enum: ['pending_review', 'open', 'closed', 'cancelled'],
+      enum: ['pending_review', 'open', 'rejected', 'closed', 'cancelled'],
       default: 'pending_review',
       index: true,
     },
@@ -94,85 +94,28 @@ const classRequestSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.ObjectId,
       ref: 'User',
     },
+    reviewed_at: { type: Date, default: null },
+    reject_reason: { type: String, default: '' },
+    moderation_flags: { type: [String], default: [] },
+    revision: { type: Number, default: 0 },
+    mutation_token: { type: String, default: null },
+    mutation_expires: { type: Date, default: null },
+    deleted_at: { type: Date, default: null },
+    review_history: { type: [{
+      actor_id: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+      action: String, reason: String, version: Number, created_at: Date,
+    }], default: [] },
   },
   {
     timestamps: { createdAt: 'created_at', updatedAt: 'updated_at' },
   }
 );
 
-// ==========================================
-// 2. TIN TUYỂN DỤNG GIA SƯ CỦA TRUNG TÂM (center_jobs)
-// ==========================================
-const centerJobSchema = new mongoose.Schema(
-  {
-    // trung tâm đăng tin
-    center_id: {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: 'User',
-      required: true,
-      index: true,
-    },
-    // môn học cần tuyển
-    subject_id: {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: 'Subject',
-      required: true,
-      index: true,
-    },
-    // cấp độ dạy
-    level: {
-      type: String,
-      required: true,
-    },
-    // mức lương trung tâm chi trả
-    salary: {
-      type: String,
-      required: true,
-    },
-    // yêu cầu đối với ứng viên gia sư
-    requirements: {
-      type: String,
-      default: '',
-    },
-    // địa điểm làm việc / dạy
-    location: {
-      type: String,
-      required: true,
-    },
-    // lịch giảng dạy tại trung tâm
-    schedule: {
-      type: String,
-      default: '',
-    },
-    // số lượng gia sư cần tuyển
-    quantity: {
-      type: Number,
-      default: 1,
-    },
-    // hạn chót nộp hồ sơ ứng tuyển
-    deadline: {
-      type: Date,
-    },
-    // trạng thái tin tuyển dụng
-    status: {
-      type: String,
-      enum: ['pending_review', 'open', 'closed'],
-      default: 'pending_review',
-      index: true,
-    },
-    // admin kiểm duyệt
-    reviewed_by: {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: 'User',
-    },
-  },
-  {
-    timestamps: { createdAt: 'created_at', updatedAt: 'updated_at' },
-  }
-);
+classRequestSchema.index({ deleted_at: 1, status: 1, created_at: -1, _id: -1 });
+classRequestSchema.index({ status: 1, subject_id: 1, province: 1, mode: 1, budget: 1 });
+classRequestSchema.index({ student_id: 1, deleted_at: 1, created_at: -1 });
 
 module.exports = {
   ClassRequest: mongoose.model('ClassRequest', classRequestSchema),
-  CenterJob: mongoose.model('CenterJob', centerJobSchema),
 };
 

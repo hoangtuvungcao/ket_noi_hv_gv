@@ -17,7 +17,7 @@ const reviewSchema = new mongoose.Schema(
       required: true,
       index: true,
     },
-    // người để lại đánh giá (học viên hoặc trung tâm)
+    // người để lại đánh giá (học viên)
     reviewer_id: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'User',
@@ -179,7 +179,7 @@ const reportSchema = new mongoose.Schema(
     },
     target_type: {
       type: String,
-      enum: ['user', 'class_request', 'center_job', 'review'],
+      enum: ['user', 'class_request', 'review'],
       required: true,
     },
     target_id: {
@@ -226,7 +226,7 @@ const favoriteSchema = new mongoose.Schema(
     },
     target_type: {
       type: String,
-      enum: ['tutor', 'class_request', 'center_job'],
+      enum: ['tutor', 'class_request'],
       required: true,
     },
     target_id: {

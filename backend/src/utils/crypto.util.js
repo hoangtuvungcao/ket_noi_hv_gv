@@ -1,104 +1,48 @@
-/**
- * tiện ích mã hóa bảo mật aes-256 và che mờ thông tin nhạy cảm
- * phục vụ yêu cầu bảo mật tầng 5 và mục 8.2 trong tài liệu đặc tả:
- * - cccd (id_card_no) và địa chỉ chi tiết (address_detail) được mã hóa trong csdl
- * - che sđt, email, cccd khi trả về cho khách vãng lai hoặc khi chưa kết nối lớp học
- */
-
+﻿/** AES-256-GCM cho dữ liệu nhạy cảm. Lỗi mã hóa luôn dừng thao tác lưu. */
 const crypto = require('crypto');
 
-// thuật toán mã hóa đối xứng chuẩn quân đội aes-256-cbc
-const ALGORITHM = 'aes-256-cbc';
-// khóa bí mật phải đủ 32 bytes, nếu chưa cấu hình trong .env sẽ dùng khóa mặc định cho môi trường dev
-const SECRET_KEY = Buffer.from(
-  (process.env.ENCRYPTION_KEY || '12345678901234567890123456789012').padEnd(32, '0').slice(0, 32)
-);
-const IV_LENGTH = 16; // độ dài vector khởi tạo iv (16 bytes)
-
-/**
- * mã hóa chuỗi văn bản bằng thuật toán aes-256-cbc
- * @param {string} text - chuỗi cần mã hóa (ví dụ: số cccd, địa chỉ nhà)
- * @returns {string} chuỗi đã mã hóa định dạng hex kèm iv
- */
-const encrypt = (text) => {
-  if (!text) return text;
+const cryptoError = () => Object.assign(new Error('Không thể xử lý dữ liệu đã mã hóa.'), { statusCode: 500, code: 'CRYPTO_ERROR' });
+const getKey = () => {
+  const value = process.env.ENCRYPTION_KEY || (process.env.NODE_ENV === 'production' ? '' : '12345678901234567890123456789012');
+  const key = Buffer.from(value, 'utf8');
+  if (key.length !== 32) throw cryptoError();
+  return key;
+};
+const encryptBuffer = (buffer) => {
   try {
-    const iv = crypto.randomBytes(IV_LENGTH);
-    const cipher = crypto.createCipheriv(ALGORITHM, SECRET_KEY, iv);
-    let encrypted = cipher.update(String(text), 'utf8', 'hex');
-    encrypted += cipher.final('hex');
-    // lưu trữ kết hợp iv và chuỗi mã hóa để khi giải mã dùng lại iv
-    return `${iv.toString('hex')}:${encrypted}`;
-  } catch (error) {
-    console.error('lỗi khi mã hóa dữ liệu:', error.message);
-    return text;
-  }
+    const iv = crypto.randomBytes(12);
+    const cipher = crypto.createCipheriv('aes-256-gcm', getKey(), iv);
+    const content = Buffer.concat([cipher.update(buffer), cipher.final()]);
+    return Buffer.from(`gcm:${iv.toString('hex')}:${cipher.getAuthTag().toString('hex')}:${content.toString('hex')}`, 'utf8');
+  } catch { throw cryptoError(); }
 };
-
-/**
- * giải mã chuỗi văn bản đã được mã hóa bằng aes-256-cbc
- * @param {string} encryptedText - chuỗi đã mã hóa dạng iv:encrypted
- * @returns {string} chuỗi gốc ban đầu
- */
-const decrypt = (encryptedText) => {
-  if (!encryptedText || !encryptedText.includes(':')) return encryptedText;
+const decryptBuffer = (buffer) => {
   try {
-    const [ivHex, encryptedData] = encryptedText.split(':');
-    const iv = Buffer.from(ivHex, 'hex');
-    const decipher = crypto.createDecipheriv(ALGORITHM, SECRET_KEY, iv);
-    let decrypted = decipher.update(encryptedData, 'hex', 'utf8');
-    decrypted += decipher.final('utf8');
-    return decrypted;
-  } catch (error) {
-    console.error('lỗi khi giải mã dữ liệu:', error.message);
-    return encryptedText;
-  }
+    const encoded = buffer.toString('utf8');
+    if (!/^gcm:[a-f0-9]{24}:[a-f0-9]{32}:(?:[a-f0-9]{2})*$/.test(encoded)) throw cryptoError();
+    const [, iv, tag, content] = encoded.split(':');
+    const decipher = crypto.createDecipheriv('aes-256-gcm', getKey(), Buffer.from(iv, 'hex'));
+    decipher.setAuthTag(Buffer.from(tag, 'hex'));
+    return Buffer.concat([decipher.update(Buffer.from(content, 'hex')), decipher.final()]);
+  } catch { throw cryptoError(); }
 };
-
-/**
- * che mờ số điện thoại để bảo vệ quyền riêng tư (ví dụ: 0912345689 -> 09******89)
- * @param {string} phone - số điện thoại ban đầu
- * @returns {string} số điện thoại đã được che
- */
-const maskPhone = (phone) => {
-  if (!phone || typeof phone !== 'string') return '';
-  if (phone.length <= 4) return '***';
-  const start = phone.slice(0, 2);
-  const end = phone.slice(-2);
-  return `${start}******${end}`;
+const encrypt = (value) => value === '' || value == null ? value : encryptBuffer(Buffer.from(String(value), 'utf8')).toString('utf8');
+const decrypt = (value) => {
+  if (value === '' || value == null) return value;
+  if (value.startsWith('gcm:')) return decryptBuffer(Buffer.from(value, 'utf8')).toString('utf8');
+  // Đọc dữ liệu AES-CBC đã mã hóa bằng phiên bản trước; các lần ghi mới dùng GCM.
+  try {
+    if (!/^[a-f0-9]{32}:(?:[a-f0-9]{32})+$/.test(value)) throw cryptoError();
+    const [iv, content] = value.split(':');
+    const decipher = crypto.createDecipheriv('aes-256-cbc', getKey(), Buffer.from(iv, 'hex'));
+    return Buffer.concat([decipher.update(Buffer.from(content, 'hex')), decipher.final()]).toString('utf8');
+  } catch { throw cryptoError(); }
 };
-
-/**
- * che mờ địa chỉ email để chống spam và lộ thông tin (ví dụ: nguyenvan@gmail.com -> ng***@gmail.com)
- * @param {string} email - email ban đầu
- * @returns {string} email đã được che
- */
+const maskPhone = (phone) => !phone || typeof phone !== 'string' ? '' : phone.length <= 4 ? '***' : `${phone.slice(0, 2)}******${phone.slice(-2)}`;
 const maskEmail = (email) => {
   if (!email || !email.includes('@')) return email;
-  const [username, domain] = email.split('@');
-  if (username.length <= 2) {
-    return `${username}***@${domain}`;
-  }
-  const prefix = username.slice(0, 2);
-  return `${prefix}***@${domain}`;
+  const [name, domain] = email.split('@');
+  return `${name.slice(0, 2)}***@${domain}`;
 };
-
-/**
- * che mờ số cccd chỉ hiển thị 4 số cuối (ví dụ: 012345678901 -> ******8901)
- * @param {string} idCard - số cccd ban đầu
- * @returns {string} số cccd đã được che
- */
-const maskIdCard = (idCard) => {
-  if (!idCard || typeof idCard !== 'string') return '';
-  const lastFour = idCard.slice(-4);
-  return `******${lastFour}`;
-};
-
-module.exports = {
-  encrypt,
-  decrypt,
-  maskPhone,
-  maskEmail,
-  maskIdCard,
-};
-
+const maskIdCard = (value) => !value || typeof value !== 'string' ? '' : `******${value.slice(-4)}`;
+module.exports = { encrypt, decrypt, encryptBuffer, decryptBuffer, getKey, maskPhone, maskEmail, maskIdCard };

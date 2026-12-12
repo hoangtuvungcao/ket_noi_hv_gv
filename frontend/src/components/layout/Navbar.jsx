@@ -8,6 +8,7 @@ import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import logoIcon from '../../assets/logo-icon.png';
+import { UserAvatar } from '../profile/ProfileUi';
 import {
   Menu,
   X,
@@ -35,8 +36,6 @@ const Navbar = () => {
         return <span className="bg-blue-100 text-blue-700 px-2.5 py-0.5 rounded-md text-xs font-bold">Học viên</span>;
       case 'tutor':
         return <span className="bg-emerald-100 text-emerald-700 px-2.5 py-0.5 rounded-md text-xs font-bold">Gia sư</span>;
-      case 'center':
-        return <span className="bg-purple-100 text-purple-700 px-2.5 py-0.5 rounded-md text-xs font-bold">Trung tâm</span>;
       case 'admin':
         return <span className="bg-rose-100 text-rose-700 px-2.5 py-0.5 rounded-md text-xs font-bold">Quản trị</span>;
       default:
@@ -70,11 +69,11 @@ const Navbar = () => {
             <Link to="/" className="text-base font-semibold text-slate-700 hover:text-blue-600 transition-colors">
               Trang chủ
             </Link>
-            <Link to="/#features" className="text-base font-semibold text-slate-700 hover:text-blue-600 transition-colors flex items-center gap-1.5">
-              <Search className="w-4 h-4 text-blue-500" /> Dành cho ai?
+            <Link to="/tutors" className="text-base font-semibold text-slate-700 hover:text-blue-600 transition-colors flex items-center gap-1.5">
+              <Search className="w-4 h-4 text-blue-500" /> Tìm gia sư
             </Link>
-            <Link to="/#about" className="text-base font-semibold text-slate-700 hover:text-blue-600 transition-colors flex items-center gap-1.5">
-              <BookOpen className="w-4 h-4 text-blue-500" /> Giới thiệu
+            <Link to="/class-requests" className="text-base font-semibold text-slate-700 hover:text-blue-600 transition-colors flex items-center gap-1.5">
+              <BookOpen className="w-4 h-4 text-blue-500" /> Tìm lớp
             </Link>
 
             {isAuthenticated ? (
@@ -88,9 +87,7 @@ const Navbar = () => {
                 </Link>
 
                 <div className="flex items-center gap-2.5">
-                  <div className="w-10 h-10 rounded-full bg-blue-50 border-2 border-blue-200 flex items-center justify-center text-blue-700 font-extrabold text-base shadow-sm">
-                    {user?.fullName ? user.fullName[0].toUpperCase() : <User className="w-5 h-5" />}
-                  </div>
+                  <UserAvatar avatar={user?.avatar} name={user?.fullName} className="h-10 w-10" />
                   <div className="flex flex-col">
                     <span className="text-sm font-bold text-slate-800 line-clamp-1">
                       {user?.fullName || user?.email}
@@ -107,6 +104,7 @@ const Navbar = () => {
                   <LogOut className="w-5 h-5" />
                 </button>
                 <Link to="/settings" title="Cài đặt tài khoản" aria-label="Cài đặt tài khoản" className="p-2 text-slate-500 hover:text-blue-600 hover:bg-blue-50 rounded-xl"><Settings className="w-5 h-5" /></Link>
+                <Link to={user?.role === 'admin' ? '/admin/verifications' : `/${user?.role}/profile`} title={user?.role === 'admin' ? 'Duyệt hồ sơ' : 'Hồ sơ của tôi'} aria-label={user?.role === 'admin' ? 'Duyệt hồ sơ' : 'Hồ sơ của tôi'} className="p-2 text-slate-500 hover:text-blue-600 hover:bg-blue-50 rounded-xl"><User className="h-5 w-5" /></Link>
               </div>
             ) : (
               <div className="flex items-center gap-3 pl-5 border-l-2 border-slate-200">
@@ -149,19 +147,18 @@ const Navbar = () => {
             Trang chủ
           </Link>
           <Link
-            to="/#features"
+            to="/tutors"
             onClick={() => setIsMobileMenuOpen(false)}
             className="block py-2.5 text-lg font-semibold text-slate-800 hover:text-blue-600"
           >
-            Dành cho ai?
+            Tìm gia sư
           </Link>
+          <Link to="/class-requests" onClick={() => setIsMobileMenuOpen(false)} className="block py-2.5 text-lg font-semibold text-slate-800 hover:text-blue-600">Tìm lớp dạy kèm</Link>
 
           {isAuthenticated ? (
             <div className="pt-3 border-t border-slate-100 space-y-3">
               <div className="flex items-center gap-3 py-2">
-                <div className="w-11 h-11 rounded-full bg-blue-100 flex items-center justify-center text-blue-700 font-extrabold text-lg">
-                  {user?.fullName ? user.fullName[0].toUpperCase() : 'U'}
-                </div>
+                <UserAvatar avatar={user?.avatar} name={user?.fullName} className="h-11 w-11" />
                 <div>
                   <p className="text-base font-bold text-slate-800">{user?.fullName || user?.email}</p>
                   {getRoleBadge(user?.role)}
@@ -184,6 +181,9 @@ const Navbar = () => {
                 Đăng xuất
               </button>
               <Link to="/settings" onClick={() => setIsMobileMenuOpen(false)} className="block py-2.5 text-lg font-bold text-slate-800 hover:text-blue-600">Cài đặt tài khoản</Link>
+              <Link to={user?.role === 'admin' ? '/admin/verifications' : `/${user?.role}/profile`} onClick={() => setIsMobileMenuOpen(false)} className="block py-2.5 text-lg font-bold text-slate-800 hover:text-blue-600">{user?.role === 'admin' ? 'Duyệt hồ sơ gia sư' : 'Hồ sơ của tôi'}</Link>
+              {user?.role === 'tutor' && <Link to="/tutor/verification" onClick={() => setIsMobileMenuOpen(false)} className="block py-2.5 text-lg font-bold text-slate-800 hover:text-blue-600">Xác minh hồ sơ</Link>}
+              <Link to={user?.role === 'student' ? '/student/requests' : user?.role === 'tutor' ? '/tutor/teaching' : '/admin/posts'} onClick={() => setIsMobileMenuOpen(false)} className="block py-2.5 text-lg font-bold text-slate-800 hover:text-blue-600">{user?.role === 'student' ? 'Yêu cầu của tôi' : user?.role === 'tutor' ? 'Môn dạy và lịch rảnh' : 'Duyệt tin đăng'}</Link>
             </div>
           ) : (
             <div className="pt-3 border-t border-slate-100 space-y-3">

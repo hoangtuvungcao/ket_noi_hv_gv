@@ -3,12 +3,26 @@ const nodemailer = require('nodemailer');
 
 let transporter = null;
 
+const configurationError = () => {
+  const error = new Error('Dịch vụ email chưa được cấu hình đầy đủ. Vui lòng thử lại sau.');
+  error.statusCode = 503;
+  error.code = 'EMAIL_SERVICE_UNAVAILABLE';
+  return error;
+};
+
 const getTransporter = () => {
   if (Boolean(process.env.SMTP_USER) !== Boolean(process.env.SMTP_PASS)) {
-    const error = new Error('Cấu hình xác thực SMTP chưa đầy đủ. Vui lòng thử lại sau.');
-    error.statusCode = 503;
-    error.code = 'EMAIL_SERVICE_UNAVAILABLE';
-    throw error;
+    console.error('[SMTP] Cần cấu hình đồng thời SMTP_USER và SMTP_PASS. Với Gmail, SMTP_PASS phải là mật khẩu ứng dụng Google.');
+    throw configurationError();
+  }
+  if ((process.env.SMTP_HOST || process.env.SMTP_USER)
+    && /^smtp\.gmail\.com$/i.test(process.env.SMTP_HOST || 'smtp.gmail.com') && !process.env.SMTP_USER) {
+    console.error('[SMTP] Gmail cần SMTP_USER là địa chỉ Gmail và SMTP_PASS là mật khẩu ứng dụng Google 16 ký tự. Không đặt SMTP_FROM thành địa chỉ giả.');
+    throw configurationError();
+  }
+  if ((process.env.SMTP_HOST || process.env.SMTP_USER) && !(process.env.SMTP_FROM || process.env.SMTP_USER)) {
+    console.error('[SMTP] SMTP relay cần SMTP_FROM.');
+    throw configurationError();
   }
   if (!transporter && (process.env.SMTP_HOST || process.env.SMTP_USER)) {
     transporter = nodemailer.createTransport({
@@ -22,6 +36,24 @@ const getTransporter = () => {
     });
   }
   return transporter;
+};
+
+const verifyEmailTransport = async () => {
+  const smtp = getTransporter();
+  if (!smtp) throw configurationError();
+  try {
+    await smtp.verify();
+    return true;
+  } catch (cause) {
+    const codes = ['EAUTH', 'ECONNECTION', 'ETIMEDOUT', 'EDNS', 'ESOCKET'];
+    const code = codes.includes(cause.code) ? cause.code : 'SMTP_ERROR';
+    const responseCode = Number.isInteger(cause.responseCode) ? cause.responseCode : null;
+    console.error('[SMTP] Kết nối SMTP thất bại:', { code, ...(responseCode ? { responseCode } : {}) });
+    const error = new Error('Không thể kết nối dịch vụ email. Kiểm tra SMTP_USER, mật khẩu ứng dụng và kết nối mạng.');
+    error.statusCode = 503;
+    error.code = 'EMAIL_CONNECTION_FAILED';
+    throw error;
+  }
 };
 
 const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (character) => ({
@@ -51,8 +83,12 @@ const deliver = async ({ toEmail, subject, text, html, developmentMessage }) => 
       html,
     });
     return true;
-  } catch {
+  } catch (cause) {
     // Không ghi token, mật khẩu SMTP hoặc nội dung thư vào log khi gửi thất bại.
+    const codes = ['EAUTH', 'ECONNECTION', 'ETIMEDOUT', 'EDNS', 'ESOCKET', 'EENVELOPE', 'EMESSAGE'];
+    const code = codes.includes(cause.code) ? cause.code : 'SMTP_ERROR';
+    const responseCode = Number.isInteger(cause.responseCode) ? cause.responseCode : null;
+    console.error('[SMTP] Gửi email thất bại:', { code, ...(responseCode ? { responseCode } : {}) });
     const error = new Error('Không thể gửi email lúc này. Vui lòng thử lại sau.');
     error.statusCode = 503;
     error.code = 'EMAIL_DELIVERY_FAILED';
@@ -76,4 +112,4 @@ const sendPasswordResetEmail = async (toEmail, resetUrl) => deliver({
   developmentMessage: `LIÊN KẾT ĐẶT LẠI MẬT KHẨU: ${resetUrl} (hiệu lực 15 phút)`,
 });
 
-module.exports = { sendOtpEmail, sendPasswordResetEmail };
+module.exports = { sendOtpEmail, sendPasswordResetEmail, verifyEmailTransport };

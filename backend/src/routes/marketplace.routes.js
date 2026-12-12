@@ -1,0 +1,26 @@
+const express = require('express');
+const controller = require('../controllers/marketplace.controller');
+const validate = require('../middlewares/marketplaceValidation.middleware');
+const { objectId } = require('../middlewares/profileValidation.middleware');
+const { verifyToken, checkRole } = require('../middlewares/auth.middleware');
+const router = express.Router();
+const student = [verifyToken, checkRole('student')];
+const tutor = [verifyToken, checkRole('tutor')];
+const admin = [verifyToken, checkRole('admin')];
+
+router.get('/subjects', controller.subjects);
+router.put('/tutors/me/subjects', ...tutor, validate.subjects, controller.saveSubjects);
+router.put('/tutors/me/availability', ...tutor, validate.availability, controller.saveAvailability);
+router.get('/tutors', validate.tutors, controller.tutors);
+router.get('/tutors/:id', (req, res, next) => req.params.id === 'me' ? next('route') : next(), objectId('id'), controller.tutorDetail);
+router.post('/class-requests', ...student, validate.create, controller.create);
+router.get('/class-requests/mine', ...student, validate.mine, controller.mine);
+router.get('/class-requests/mine/:id', ...student, objectId('id'), controller.ownDetail);
+router.get('/class-requests', validate.requests, controller.requests);
+router.get('/class-requests/:id', objectId('id'), controller.requestDetail);
+router.put('/class-requests/:id', ...student, objectId('id'), validate.update, controller.update);
+router.delete('/class-requests/:id', ...student, objectId('id'), validate.remove, controller.remove);
+router.get('/admin/posts', ...admin, validate.posts, controller.posts);
+router.get('/admin/posts/:type/:id', ...admin, (req, res, next) => req.params.type === 'request' ? next() : res.status(404).json({ success: false, error: { code: 'NOT_FOUND', message: 'Không tìm thấy loại tin.' } }), objectId('id'), controller.postDetail);
+router.patch('/admin/posts/:type/:id', ...admin, (req, res, next) => req.params.type === 'request' ? next() : res.status(404).json({ success: false, error: { code: 'NOT_FOUND', message: 'Không tìm thấy loại tin.' } }), objectId('id'), validate.review, controller.review);
+module.exports = router;

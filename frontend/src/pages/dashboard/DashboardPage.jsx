@@ -8,6 +8,7 @@ import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import { authService } from '../../services/auth.service';
+import { UserAvatar, VerificationBadge } from '../../components/profile/ProfileUi';
 import {
   User,
   Shield,
@@ -16,7 +17,6 @@ import {
   MessageSquare,
   Bell,
   GraduationCap,
-  Building2,
   UserCheck,
   CheckCircle2,
   Clock,
@@ -58,12 +58,6 @@ const DashboardPage = () => {
           badgeClass: 'bg-emerald-100 text-emerald-800 border-emerald-200',
           icon: <GraduationCap className="w-5 h-5 text-emerald-600" />,
         };
-      case 'center':
-        return {
-          title: 'Trung tâm đào tạo',
-          badgeClass: 'bg-purple-100 text-purple-800 border-purple-200',
-          icon: <Building2 className="w-5 h-5 text-purple-600" />,
-        };
       case 'admin':
         return {
           title: 'Quản trị viên hệ thống',
@@ -80,7 +74,8 @@ const DashboardPage = () => {
   };
 
   const roleDetails = getRoleDetails(user?.role);
-  const displayName = user?.fullName || user?.profile?.full_name || user?.profile?.name;
+  const displayName = user?.fullName || user?.profile?.fullName || user?.profile?.full_name;
+  const verificationStatus = user?.profile?.verificationStatus || user?.verificationStatus || 'draft';
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
@@ -88,9 +83,7 @@ const DashboardPage = () => {
       {/* 1. Thẻ Chào Mừng & Thông Tin Người Dùng */}
       <div className="bg-white rounded-3xl border border-slate-200 p-7 sm:p-9 shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
         <div className="flex items-center gap-5">
-          <div className="w-18 h-18 sm:w-20 sm:h-20 rounded-2xl bg-gradient-to-tr from-blue-600 to-indigo-600 text-white flex items-center justify-center font-extrabold text-3xl shadow-lg shadow-blue-500/20 flex-shrink-0">
-            {displayName ? displayName[0].toUpperCase() : <User className="w-10 h-10" />}
-          </div>
+          <UserAvatar avatar={user?.avatar || user?.profile?.avatar} name={displayName} className="h-20 w-20 text-3xl" />
           <div className="space-y-1.5">
             <div className="flex items-center gap-3 flex-wrap">
               <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
@@ -108,15 +101,22 @@ const DashboardPage = () => {
           </div>
         </div>
 
-        <div className="flex items-center gap-2 px-4 py-2 rounded-2xl bg-slate-50 border border-slate-200 text-sm font-semibold text-slate-700">
+        {user?.role === 'tutor' ? <VerificationBadge status={verificationStatus} /> : <div className="flex items-center gap-2 px-4 py-2 rounded-2xl bg-slate-50 border border-slate-200 text-sm font-semibold text-slate-700">
           {user?.status === 'active' ? <CheckCircle2 className="w-4 h-4 text-emerald-500" /> : <Clock className="w-4 h-4 text-amber-500" />}
           <span>{user?.status === 'active' ? 'Tài khoản đã kích hoạt' : 'Hồ sơ đang chờ xét duyệt'}</span>
-        </div>
+        </div>}
       </div>
 
-      {user?.status === 'pending' && <p className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">Email đã được xác thực. Hồ sơ {user?.role === 'center' ? 'trung tâm' : 'gia sư'} cần được duyệt trước khi hiển thị công khai và tham gia kết nối lớp học.</p>}
+      {user?.role === 'tutor' && verificationStatus !== 'approved' && <p className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">{verificationStatus === 'pending' ? 'Hồ sơ của bạn đã gửi và đang chờ xét duyệt.' : verificationStatus === 'rejected' ? 'Hồ sơ cần được bổ sung. Xem lý do tại trang xác minh để gửi lại.' : 'Hoàn thiện hồ sơ và gửi giấy tờ để được xác minh.'} <Link to="/tutor/verification" className="font-bold underline">Xem trạng thái xác minh</Link></p>}
 
-      <Link to="/settings" className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 font-bold text-blue-700 hover:bg-blue-50"><Settings className="h-5 w-5" />Cài đặt tài khoản và mật khẩu</Link>
+      <div className="flex flex-wrap gap-3">{['student', 'tutor'].includes(user?.role) && <Link to={`/${user.role}/profile`} className="inline-flex items-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 font-bold text-blue-700 hover:bg-blue-100"><User className="h-5 w-5" />Hồ sơ của tôi</Link>}<Link to="/settings" className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 font-bold text-blue-700 hover:bg-blue-50"><Settings className="h-5 w-5" />Cài đặt tài khoản và mật khẩu</Link></div>
+
+      <div className="flex flex-wrap gap-3">
+        <Link to={user?.role === 'student' ? '/student/requests' : user?.role === 'tutor' ? '/tutor/teaching' : '/admin/posts'} className="rounded-xl border border-blue-200 bg-white px-4 py-3 font-bold text-blue-700 hover:bg-blue-50">{user?.role === 'student' ? 'Yêu cầu của tôi' : user?.role === 'tutor' ? 'Môn dạy, học phí và lịch rảnh' : 'Duyệt tin đăng'}</Link>
+        <Link to="/tutors" className="rounded-xl border border-slate-200 bg-white px-4 py-3 font-bold text-blue-700">Tìm gia sư</Link>
+        <Link to="/class-requests" className="rounded-xl border border-slate-200 bg-white px-4 py-3 font-bold text-blue-700">Tìm lớp dạy kèm</Link>
+        {user?.role === 'student' && <Link to="/student/requests/new" className="rounded-xl bg-blue-600 px-4 py-3 font-bold text-white">Đăng yêu cầu tìm gia sư</Link>}
+      </div>
 
       {/* 2. Thống kê nhanh hoạt động (Quick Stats) */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
@@ -173,7 +173,7 @@ const DashboardPage = () => {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             {user?.role === 'student' && (
               <>
-                <div className="p-5 rounded-2xl border border-slate-200 hover:border-blue-400 hover:shadow-md transition-all space-y-2 group">
+                <Link to="/student/requests/new" className="p-5 rounded-2xl border border-slate-200 hover:border-blue-400 hover:shadow-md transition-all space-y-2 group">
                   <h3 className="font-bold text-base text-slate-900 group-hover:text-blue-600 flex items-center justify-between">
                     <span>Đăng yêu cầu tìm gia sư</span>
                     <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-blue-600" />
@@ -181,9 +181,9 @@ const DashboardPage = () => {
                   <p className="text-xs text-slate-500">
                     Tạo bài đăng tìm người dạy kèm theo môn học, địa điểm và học phí mong muốn.
                   </p>
-                </div>
+                </Link>
 
-                <div className="p-5 rounded-2xl border border-slate-200 hover:border-blue-400 hover:shadow-md transition-all space-y-2 group">
+                <Link to="/tutors" className="p-5 rounded-2xl border border-slate-200 hover:border-blue-400 hover:shadow-md transition-all space-y-2 group">
                   <h3 className="font-bold text-base text-slate-900 group-hover:text-blue-600 flex items-center justify-between">
                     <span>Tìm kiếm hồ sơ gia sư</span>
                     <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-blue-600" />
@@ -191,13 +191,13 @@ const DashboardPage = () => {
                   <p className="text-xs text-slate-500">
                     Xem danh sách gia sư giỏi đã được xác minh bằng cấp và đánh giá năng lực.
                   </p>
-                </div>
+                </Link>
               </>
             )}
 
             {user?.role === 'tutor' && (
               <>
-                <div className="p-5 rounded-2xl border border-slate-200 hover:border-emerald-400 hover:shadow-md transition-all space-y-2 group">
+                <Link to="/tutor/profile" className="p-5 rounded-2xl border border-slate-200 hover:border-emerald-400 hover:shadow-md transition-all space-y-2 group">
                   <h3 className="font-bold text-base text-slate-900 group-hover:text-emerald-600 flex items-center justify-between">
                     <span>Hồ sơ & Xác minh bằng cấp</span>
                     <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-emerald-600" />
@@ -205,9 +205,9 @@ const DashboardPage = () => {
                   <p className="text-xs text-slate-500">
                     Cập nhật lý lịch, bằng cấp cử nhân, thẻ sinh viên để nhận huy hiệu xác thực uy tín.
                   </p>
-                </div>
+                </Link>
 
-                <div className="p-5 rounded-2xl border border-slate-200 hover:border-emerald-400 hover:shadow-md transition-all space-y-2 group">
+                <Link to="/class-requests" className="p-5 rounded-2xl border border-slate-200 hover:border-emerald-400 hover:shadow-md transition-all space-y-2 group">
                   <h3 className="font-bold text-base text-slate-900 group-hover:text-emerald-600 flex items-center justify-between">
                     <span>Tìm lớp dạy mới</span>
                     <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-emerald-600" />
@@ -215,37 +215,13 @@ const DashboardPage = () => {
                   <p className="text-xs text-slate-500">
                     Tìm kiếm các lớp học cần gia sư theo môn học và khu vực bạn rảnh rỗi.
                   </p>
-                </div>
-              </>
-            )}
-
-            {user?.role === 'center' && (
-              <>
-                <div className="p-5 rounded-2xl border border-slate-200 hover:border-purple-400 hover:shadow-md transition-all space-y-2 group">
-                  <h3 className="font-bold text-base text-slate-900 group-hover:text-purple-600 flex items-center justify-between">
-                    <span>Đăng tin tuyển giáo viên</span>
-                    <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-purple-600" />
-                  </h3>
-                  <p className="text-xs text-slate-500">
-                    Đăng tuyển dụng giáo viên, gia sư giảng dạy cho các lớp học tại trung tâm.
-                  </p>
-                </div>
-
-                <div className="p-5 rounded-2xl border border-slate-200 hover:border-purple-400 hover:shadow-md transition-all space-y-2 group">
-                  <h3 className="font-bold text-base text-slate-900 group-hover:text-purple-600 flex items-center justify-between">
-                    <span>Quản lý hồ sơ ứng viên</span>
-                    <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-purple-600" />
-                  </h3>
-                  <p className="text-xs text-slate-500">
-                    Xem danh sách các gia sư ứng tuyển vào các vị trí tuyển dụng của trung tâm.
-                  </p>
-                </div>
+                </Link>
               </>
             )}
 
             {user?.role === 'admin' && (
               <>
-                <div className="p-5 rounded-2xl border border-slate-200 hover:border-rose-400 hover:shadow-md transition-all space-y-2 group">
+                <Link to="/admin/verifications" className="p-5 rounded-2xl border border-slate-200 hover:border-rose-400 hover:shadow-md transition-all space-y-2 group">
                   <h3 className="font-bold text-base text-slate-900 group-hover:text-rose-600 flex items-center justify-between">
                     <span>Duyệt hồ sơ gia sư</span>
                     <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-rose-600" />
@@ -253,17 +229,17 @@ const DashboardPage = () => {
                   <p className="text-xs text-slate-500">
                     Kiểm tra giấy tờ CCCD, bằng cấp, thẻ sinh viên của gia sư và cấp quyền.
                   </p>
-                </div>
+                </Link>
 
-                <div className="p-5 rounded-2xl border border-slate-200 hover:border-rose-400 hover:shadow-md transition-all space-y-2 group">
+                <Link to="/admin/posts" className="p-5 rounded-2xl border border-slate-200 hover:border-rose-400 hover:shadow-md transition-all space-y-2 group">
                   <h3 className="font-bold text-base text-slate-900 group-hover:text-rose-600 flex items-center justify-between">
                     <span>Duyệt bài đăng lớp học</span>
                     <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-rose-600" />
                   </h3>
                   <p className="text-xs text-slate-500">
-                    Kiểm duyệt nội dung tin tìm gia sư của học viên và việc làm của trung tâm.
+                    Kiểm duyệt nội dung tin tìm gia sư của học viên.
                   </p>
-                </div>
+                </Link>
               </>
             )}
           </div>

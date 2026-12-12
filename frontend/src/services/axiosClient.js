@@ -72,6 +72,11 @@ axiosClient.interceptors.request.use((config) => {
 axiosClient.interceptors.response.use(
   (response) => response.data,
   async (error) => {
+    // API xem giấy tờ dùng Blob; lỗi JSON vẫn cần được hiển thị như các API khác.
+    if (typeof Blob !== 'undefined' && error.response?.data instanceof Blob
+      && error.response.data.type.includes('application/json')) {
+      try { error.response.data = JSON.parse(await error.response.data.text()); } catch { /* dùng thông báo chung */ }
+    }
     const request = error.config;
     const path = request?.url?.split('?')[0] || '';
     const publicAuth = path.includes('/auth/') && !['/auth/change-password', '/auth/logout-all'].includes(path);

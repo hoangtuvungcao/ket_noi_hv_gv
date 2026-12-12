@@ -1,5 +1,5 @@
 /**
- * mô hình dữ liệu hồ sơ cá nhân theo từng vai trò (học viên, gia sư, trung tâm)
+ * mô hình dữ liệu hồ sơ cá nhân theo từng vai trò (học viên, gia sư)
  * tuân thủ mục 7 và bảo mật thông tin theo mục 8 trong tài liệu đặc tả
  */
 
@@ -109,6 +109,7 @@ const tutorProfileSchema = new mongoose.Schema(
     id_card_no: {
       type: String,
       default: '',
+      select: false,
     },
     // trường đại học đã/đang theo học
     university: {
@@ -173,6 +174,24 @@ const tutorProfileSchema = new mongoose.Schema(
       default: 'pending',
       index: true,
     },
+    submitted_at: { type: Date, default: null },
+    reviewed_by: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+    reviewed_at: { type: Date, default: null },
+    reject_reason: { type: String, default: '' },
+    revision: { type: Number, default: 0 },
+    // A complete offering is saved with the profile revision in one atomic write.
+    teaching_subjects: { type: [{
+      _id: false,
+      subject_id: { type: mongoose.Schema.Types.ObjectId, ref: 'Subject', required: true },
+      level: { type: String, required: true },
+      price_per_session: { type: Number, required: true, min: 0, max: 100000000 },
+    }], default: [] },
+    availability: { type: [{
+      _id: false, day_of_week: Number, start_time: String, end_time: String,
+    }], default: [] },
+    // A bounded database lease serializes edits/uploads/reviews on standalone MongoDB.
+    mutation_token: { type: String, default: null },
+    mutation_expires: { type: Date, default: null },
     // điểm đánh giá trung bình (1 đến 5 sao)
     rating_avg: {
       type: Number,
@@ -213,6 +232,9 @@ const tutorDocumentSchema = new mongoose.Schema(
       type: String,
       required: true,
     },
+    mime_type: { type: String, required: true },
+    size: { type: Number, required: true },
+    is_current: { type: Boolean, default: true, index: true },
     // trạng thái duyệt của giấy tờ
     status: {
       type: String,
@@ -239,71 +261,14 @@ const tutorDocumentSchema = new mongoose.Schema(
   }
 );
 
-// ==========================================
-// 4. HỒ SƠ TRUNG TÂM GIA SƯ (centers)
-// ==========================================
-const centerSchema = new mongoose.Schema(
-  {
-    user_id: {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: 'User',
-      required: true,
-      unique: true,
-      index: true,
-    },
-    // tên trung tâm
-    name: {
-      type: String,
-      required: true,
-      trim: true,
-    },
-    // mã số giấy phép kinh doanh
-    business_license_no: {
-      type: String,
-      default: '',
-    },
-    // file giấy phép kinh doanh lưu trữ kho riêng tư
-    license_file_key: {
-      type: String,
-      default: '',
-    },
-    // địa chỉ trụ sở trung tâm
-    address: {
-      type: String,
-      default: '',
-    },
-    // số điện thoại liên hệ của trung tâm
-    phone: {
-      type: String,
-      default: '',
-    },
-    // giới thiệu về trung tâm
-    description: {
-      type: String,
-      default: '',
-    },
-    // logo trung tâm
-    logo: {
-      type: String,
-      default: '',
-    },
-    // trạng thái xác minh doanh nghiệp
-    verification_status: {
-      type: String,
-      enum: ['pending', 'approved', 'rejected'],
-      default: 'pending',
-      index: true,
-    },
-  },
-  {
-    timestamps: { createdAt: 'created_at', updatedAt: 'updated_at' },
-  }
-);
+tutorDocumentSchema.index({ tutor_id: 1, type: 1, is_current: 1 });
+tutorProfileSchema.index({ verification_status: 1, submitted_at: -1 });
+tutorProfileSchema.index({ verification_status: 1, teaching_areas: 1, teaching_mode: 1, rate_min: 1 });
+tutorProfileSchema.index({ verification_status: 1, 'teaching_subjects.subject_id': 1, rating_avg: -1 });
 
 module.exports = {
   StudentProfile: mongoose.model('StudentProfile', studentProfileSchema),
   TutorProfile: mongoose.model('TutorProfile', tutorProfileSchema),
   TutorDocument: mongoose.model('TutorDocument', tutorDocumentSchema),
-  Center: mongoose.model('Center', centerSchema),
 };
 

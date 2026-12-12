@@ -11,7 +11,6 @@ import logoIcon from '../../assets/logo-icon.png';
 import {
   GraduationCap,
   UserCheck,
-  Building2,
   Mail,
   Phone,
   Lock,
@@ -116,7 +115,7 @@ const RegisterPage = () => {
         </div>
 
         {/* Lựa chọn vai trò to rõ ràng */}
-        <div className="grid grid-cols-3 gap-3">
+        <div className="grid grid-cols-2 gap-3">
           <button
             type="button"
             onClick={() => setRole('student')}
@@ -145,19 +144,6 @@ const RegisterPage = () => {
             <div className="text-xs text-slate-500 font-normal">Nhận lớp dạy</div>
           </button>
 
-          <button
-            type="button"
-            onClick={() => setRole('center')}
-            className={`p-4 rounded-2xl border-2 text-center transition-all flex flex-col items-center justify-center gap-2 ${
-              role === 'center'
-                ? 'border-purple-600 bg-purple-50 text-purple-700 font-extrabold shadow-sm'
-                : 'border-slate-200 text-slate-600 hover:border-slate-300'
-            }`}
-          >
-            <Building2 className="w-6 h-6 text-purple-600" />
-            <div className="text-sm sm:text-base font-bold leading-tight">Trung tâm</div>
-            <div className="text-xs text-slate-500 font-normal">Tuyển giáo viên</div>
-          </button>
         </div>
 
         {/* Thông báo lỗi */}

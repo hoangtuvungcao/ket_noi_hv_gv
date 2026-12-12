@@ -1,7 +1,7 @@
 /** Luồng tài khoản US01, US02: OTP, JWT và quản lý phiên đăng nhập. */
 const jwt = require('jsonwebtoken');
 const crypto = require('crypto');
-const { User, StudentProfile, TutorProfile, Center, OtpCode, RefreshToken } = require('../models');
+const { User, StudentProfile, TutorProfile, OtpCode, RefreshToken } = require('../models');
 const ApiResponse = require('../utils/response.util');
 const { sendOtpEmail, sendPasswordResetEmail } = require('../utils/email.util');
 const {
@@ -46,7 +46,8 @@ const saveEmailOtp = async (user) => {
   return expiresAt;
 };
 
-const accountUnavailable = (user) => !user || Boolean(user.deleted_at) || user.status === 'locked';
+const accountUnavailable = (user) => !user || Boolean(user.deleted_at) || user.status === 'locked'
+  || !User.schema.path('role').enumValues.includes(user.role);
 
 const authController = {
   register: async (req, res, next) => {
@@ -62,9 +63,6 @@ const authController = {
       const user = await User.create({ email, phone, password_hash: password, role, status: 'pending' });
       if (role === 'student') await StudentProfile.create({ user_id: user._id });
       else if (role === 'tutor') await TutorProfile.create({ user_id: user._id });
-      else if (role === 'center') {
-        await Center.create({ user_id: user._id, name: `Trung tâm ${email.split('@')[0]}`, phone });
-      }
 
       const expiresAt = await saveEmailOtp(user);
       return ApiResponse.success(res, 'Đăng ký thành công! Vui lòng kiểm tra email để lấy mã xác thực.', {
@@ -117,6 +115,9 @@ const authController = {
       if (!user || user.deleted_at) {
         return ApiResponse.error(res, 'Địa chỉ email chưa được đăng ký.', 'USER_NOT_FOUND', null, 404);
       }
+      if (!User.schema.path('role').enumValues.includes(user.role)) {
+        return ApiResponse.error(res, 'Vai trò tài khoản không còn được hỗ trợ.', 'ACCOUNT_UNAVAILABLE', null, 403);
+      }
       if (user.status === 'locked') {
         return ApiResponse.error(res, 'Tài khoản đã bị khóa.', 'ACCOUNT_LOCKED', null, 403);
       }
@@ -138,6 +139,9 @@ const authController = {
       const user = await User.findOne({ email }).select('+password_hash');
       if (!user || user.deleted_at) {
         return ApiResponse.error(res, 'Email hoặc mật khẩu không chính xác.', 'INVALID_CREDENTIALS', null, 401);
+      }
+      if (!User.schema.path('role').enumValues.includes(user.role)) {
+        return ApiResponse.error(res, 'Vai trò tài khoản không còn được hỗ trợ.', 'ACCOUNT_UNAVAILABLE', null, 403);
       }
       if (user.status === 'locked') {
         return ApiResponse.error(res, 'Tài khoản đã bị khóa. Vui lòng liên hệ ban quản trị.', 'ACCOUNT_LOCKED', null, 403);
@@ -179,8 +183,7 @@ const authController = {
       let profile = null;
       if (user.role === 'student') profile = await StudentProfile.findOne({ user_id: user._id });
       else if (user.role === 'tutor') profile = await TutorProfile.findOne({ user_id: user._id });
-      else if (user.role === 'center') profile = await Center.findOne({ user_id: user._id });
-      const fullName = user.role === 'admin' ? 'Quản trị viên' : (profile?.full_name || profile?.name || user.email.split('@')[0]);
+      const fullName = user.role === 'admin' ? 'Quản trị viên' : (profile?.full_name || user.email.split('@')[0]);
 
       const accessToken = generateAccessToken(user);
       const refreshToken = generateRefreshToken(user);
@@ -195,7 +198,7 @@ const authController = {
         accessToken,
         user: {
           id: user._id, role: user.role, email: user.email, fullName,
-          avatar: profile?.avatar || profile?.logo || '', status: user.status, email_verified: user.email_verified,
+          avatar: profile?.avatar || '', status: user.status, email_verified: user.email_verified,
         },
       });
     } catch (error) { next(error); }

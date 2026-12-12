@@ -11,7 +11,6 @@ import {
   GraduationCap,
   ShieldCheck,
   UserCheck,
-  Building2,
   Sparkles,
   ArrowRight,
   Lock,
@@ -69,7 +68,7 @@ const HomePage = () => {
         </div>
       </section>
 
-      {/* 2. Ba Nhóm Người Dùng (Học viên, Gia sư, Trung tâm) */}
+      {/* 2. Hai nhóm người dùng: Học viên và Gia sư */}
       <section id="features" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="text-center max-w-3xl mx-auto mb-16 space-y-3">
           <h2 className="text-3xl sm:text-4xl font-extrabold text-slate-900 tracking-tight">
@@ -80,7 +79,7 @@ const HomePage = () => {
           </p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
           {/* Nhóm 1: Học viên & Phụ huynh */}
           <div className="bg-white p-8 rounded-3xl border border-slate-200/90 shadow-sm hover:shadow-lg transition-all flex flex-col justify-between space-y-6">
             <div className="space-y-4">
@@ -138,32 +137,6 @@ const HomePage = () => {
             </div>
           </div>
 
-          {/* Nhóm 3: Trung tâm giáo dục */}
-          <div className="bg-white p-8 rounded-3xl border border-slate-200/90 shadow-sm hover:shadow-lg transition-all flex flex-col justify-between space-y-6">
-            <div className="space-y-4">
-              <div className="w-14 h-14 rounded-2xl bg-purple-100 flex items-center justify-center text-purple-600 shadow-sm">
-                <Building2 className="w-7 h-7" />
-              </div>
-              <h3 className="text-2xl font-bold text-slate-900">Trung Tâm Đào Tạo</h3>
-              <p className="text-base text-slate-600 leading-relaxed">
-                Đăng tin tuyển dụng giáo viên, gia sư giảng dạy cho các lớp học tại trung tâm. Quản lý hồ sơ ứng viên nhanh chóng và có hệ thống kiểm duyệt giấy phép rõ ràng.
-              </p>
-              <ul className="text-sm text-slate-700 space-y-3 pt-3">
-                <li className="flex items-center gap-2.5">
-                  <CheckCircle2 className="w-5 h-5 text-emerald-500 flex-shrink-0" />
-                  Đăng tin tuyển dụng giáo viên theo môn học
-                </li>
-                <li className="flex items-center gap-2.5">
-                  <CheckCircle2 className="w-5 h-5 text-emerald-500 flex-shrink-0" />
-                  Tiếp cận mạng lưới gia sư chất lượng cao
-                </li>
-                <li className="flex items-center gap-2.5">
-                  <CheckCircle2 className="w-5 h-5 text-emerald-500 flex-shrink-0" />
-                  Xác minh doanh nghiệp minh bạch và an toàn
-                </li>
-              </ul>
-            </div>
-          </div>
         </div>
       </section>
 

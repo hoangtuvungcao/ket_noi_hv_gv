@@ -4,9 +4,9 @@
  */
 
 const User = require('./user.model');
-const { StudentProfile, TutorProfile, TutorDocument, Center } = require('./profile.model');
+const { StudentProfile, TutorProfile, TutorDocument } = require('./profile.model');
 const { Subject, TutorSubject, TutorAvailability } = require('./subject.model');
-const { ClassRequest, CenterJob } = require('./request.model');
+const { ClassRequest } = require('./request.model');
 const { Application, Match } = require('./match.model');
 const { Review, Conversation, Message, Notification, Report, Favorite } = require('./interaction.model');
 const { OtpCode, RefreshToken, AuditLog } = require('./security.model');
@@ -16,12 +16,10 @@ module.exports = {
   StudentProfile,
   TutorProfile,
   TutorDocument,
-  Center,
   Subject,
   TutorSubject,
   TutorAvailability,
   ClassRequest,
-  CenterJob,
   Application,
   Match,
   Review,

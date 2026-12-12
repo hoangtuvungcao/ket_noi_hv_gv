@@ -30,9 +30,8 @@ const errorHandler = (err, req, res, next) => {
     const code = field === 'phone' ? 'PHONE_ALREADY_EXISTS' : 'EMAIL_ALREADY_EXISTS';
     return ApiResponse.error(res, 'Email hoặc số điện thoại này đã được sử dụng', code, null, 409);
   }
-  console.error('lỗi máy chủ chưa được xử lý (unhandled error):', err);
-
   const statusCode = err.statusCode || 500;
+  if (statusCode >= 500) console.error('lỗi máy chủ chưa được xử lý (unhandled error):', err);
   const message = err.message || 'đã xảy ra lỗi máy chủ nội bộ, vui lòng thử lại sau';
 
   return res.status(statusCode).json({
@@ -42,6 +41,7 @@ const errorHandler = (err, req, res, next) => {
       message: statusCode === 500 && process.env.NODE_ENV === 'production'
         ? 'lỗi máy chủ nội bộ, chúng tôi đang khắc phục'
         : message,
+      ...(err.details ? { details: err.details } : {}),
       // chỉ hiển thị chi tiết stack trace khi chạy môi trường phát triển (development)
       stack: process.env.NODE_ENV === 'development' ? err.stack : undefined,
     },

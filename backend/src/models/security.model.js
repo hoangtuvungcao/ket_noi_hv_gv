@@ -123,6 +123,8 @@ const auditLogSchema = new mongoose.Schema(
       type: String,
       default: '',
     },
+    // Review history keeps decisions and versions without copying identity documents.
+    metadata: { type: mongoose.Schema.Types.Mixed, default: {} },
   },
   {
     timestamps: { createdAt: 'created_at', updatedAt: false },

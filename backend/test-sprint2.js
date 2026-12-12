@@ -26,10 +26,11 @@ async function runSuite({ smokeOnly = false } = {}) {
   const mongoose = require('mongoose');
   const express = require('express');
   const jwt = require('jsonwebtoken');
+  const bcrypt = require('bcrypt');
   const app = require('./src/app');
   const { verifyToken, checkRole, checkOwnership } = require('./src/middlewares/auth.middleware');
   const limiters = require('./src/middlewares/rateLimiter.middleware');
-  const { User, OtpCode, RefreshToken, StudentProfile, TutorProfile, Center } = require('./src/models');
+  const { User, OtpCode, RefreshToken, StudentProfile, TutorProfile } = require('./src/models');
   const testDbName = `gia_su_auth_test_${randomUUID().replaceAll('-', '')}`;
   const hash = (value) => createHash('sha256').update(value).digest('hex');
   let server;
@@ -80,7 +81,6 @@ async function runSuite({ smokeOnly = false } = {}) {
     const password = 'MatKhauBaoMat123!';
     const student = { email: 'student@example.com', phone: '0912345678', password, role: 'student', agreeTerms: true };
     const tutor = { ...student, email: 'tutor@example.com', phone: '0912345679', role: 'tutor' };
-    const center = { ...student, email: 'center@example.com', phone: '0912345680', role: 'center' };
     let studentId;
     let firstSession;
     const login = async (account, loginPassword = password) => {
@@ -156,7 +156,7 @@ async function runSuite({ smokeOnly = false } = {}) {
       clearRateLimits();
       await step('Registration enforces consent, role, phone and bcrypt length limits', async () => {
         for (const patch of [
-          { agreeTerms: false }, { agreeTerms: undefined }, { role: 'admin' },
+          { agreeTerms: false }, { agreeTerms: undefined }, { role: 'admin' }, { role: 'center' },
           { phone: '0|12345678' }, { phone: '0212345678' },
           { password: 'short' }, { password: 'a'.repeat(73) }, { password: '€'.repeat(25) },
           { email: { $ne: null } },
@@ -170,16 +170,37 @@ async function runSuite({ smokeOnly = false } = {}) {
         await post('/auth/register', { ...student, email: 'STUDENT@EXAMPLE.COM' }, { status: 409 });
         await post('/auth/register', { ...student, email: 'other@example.com' }, { status: 409 });
       });
-      await step('Tutor and center register with role profiles and remain pending after email verification', async () => {
-        for (const account of [tutor, center]) {
-          const { data } = await post('/auth/register', account, { status: 201 });
-          const Model = account.role === 'tutor' ? TutorProfile : Center;
-          assert.ok(await Model.findOne({ user_id: data.data.userId }));
-          await post('/auth/verify-otp', { email: account.email, otp: otpFor(account.email) });
-          const session = await login(account);
-          assert.equal(session.result.data.data.user.status, 'pending');
-          await request('/users/me', { token: session.token });
-        }
+      await step('Tutor registers with a tutor profile and remains pending after email verification', async () => {
+        const { data } = await post('/auth/register', tutor, { status: 201 });
+        assert.ok(await TutorProfile.findOne({ user_id: data.data.userId }));
+        await post('/auth/verify-otp', { email: tutor.email, otp: otpFor(tutor.email) });
+        const session = await login(tutor);
+        assert.equal(session.result.data.data.user.status, 'pending');
+        await request('/users/me', { token: session.token });
+      });
+      await step('Retired account roles cannot log in or reuse existing access and refresh tokens', async () => {
+        const legacyId = new mongoose.Types.ObjectId();
+        // Raw insert simulates a record created before the supported roles changed.
+        // This belongs only to the isolated test database, not application data.
+        await User.collection.insertOne({
+          _id: legacyId, email: 'retired-role@example.com', phone: '0912345680',
+          password_hash: await bcrypt.hash(password, 10), role: 'center',
+          status: 'active', email_verified: true, deleted_at: null, auth_version: 0,
+        });
+        const token = jwt.sign({ id: legacyId.toString(), role: 'center', version: 0 },
+          process.env.JWT_SECRET, { expiresIn: '15m' });
+        const refresh = jwt.sign({ id: legacyId.toString(), version: 0 },
+          process.env.JWT_REFRESH_SECRET, { expiresIn: '7d', jwtid: randomUUID() });
+        await RefreshToken.create({
+          user_id: legacyId, token_hash: hash(refresh),
+          expires_at: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+        });
+        const loginResult = await post('/auth/login', { email: 'retired-role@example.com', password }, { status: 403 });
+        assert.equal(loginResult.data.error.code, 'ACCOUNT_UNAVAILABLE');
+        const meResult = await request('/users/me', { token, status: 403 });
+        assert.equal(meResult.data.error.code, 'ACCOUNT_UNAVAILABLE');
+        const refreshResult = await post('/auth/refresh', undefined, { cookie: `refreshToken=${refresh}`, status: 403 });
+        assert.equal(refreshResult.data.error.code, 'ACCOUNT_UNAVAILABLE');
       });
       await step('Missing, tampered and expired access tokens are rejected', async () => {
         await request('/users/me', { status: 401 });

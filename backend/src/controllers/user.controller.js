@@ -8,10 +8,9 @@ const {
   User,
   StudentProfile,
   TutorProfile,
-  Center,
 } = require('../models');
 const ApiResponse = require('../utils/response.util');
-const { decrypt, maskIdCard } = require('../utils/crypto.util');
+const { decrypt } = require('../utils/crypto.util');
 
 const userController = {
   /**
@@ -44,15 +43,10 @@ const userController = {
         const tutor = await TutorProfile.findOne({ user_id: user._id });
         if (tutor) {
           const tutorObj = tutor.toObject();
-          // che mờ số cccd chỉ hiển thị 4 số cuối theo quy định mục 8.2 (******1234)
-          if (tutorObj.id_card_no) {
-            const rawIdCard = decrypt(tutorObj.id_card_no);
-            tutorObj.id_card_no = maskIdCard(rawIdCard);
-          }
-          profileData = tutorObj;
+          // Các API hồ sơ không trả số định danh, khóa file hoặc thông tin khóa ghi.
+          const { toTutorDto } = require('../utils/profile.util');
+          profileData = toTutorDto(tutorObj);
         }
-      } else if (user.role === 'center') {
-        profileData = await Center.findOne({ user_id: user._id });
       }
 
       return ApiResponse.success(res, 'lấy thông tin người dùng thành công', {
@@ -62,10 +56,11 @@ const userController = {
         role: user.role,
         status: user.status,
         email_verified: user.email_verified,
-        fullName: profileData?.full_name || profileData?.name || (user.role === 'admin' ? 'Quản trị viên' : user.email.split('@')[0]),
-        avatar: profileData?.avatar || profileData?.logo || '',
+        fullName: profileData?.full_name || profileData?.fullName || (user.role === 'admin' ? 'Quản trị viên' : user.email.split('@')[0]),
+        avatar: profileData?.avatar || '',
         last_login: user.last_login,
         profile: profileData,
+        ...(user.role === 'tutor' && profileData ? { verificationStatus: profileData.verificationStatus } : {}),
       });
     } catch (error) {
       next(error);

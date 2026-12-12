@@ -34,7 +34,7 @@ const userSchema = new mongoose.Schema(
     // vai trò người dùng trong hệ thống (phân quyền rbac)
     role: {
       type: String,
-      enum: ['student', 'tutor', 'center', 'admin'],
+      enum: ['student', 'tutor', 'admin'],
       required: true,
       index: true,
     },
