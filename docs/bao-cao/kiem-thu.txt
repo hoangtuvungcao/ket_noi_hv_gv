@@ -10,94 +10,109 @@ TAP version 13
 # Subtest: 01 · Mã hóa, giải mã và che số căn cước
 ok 1 - 01 · Mã hóa, giải mã và che số căn cước
   ---
-  duration_ms: 636.516766
+  duration_ms: 823.146655
   ...
 # Subtest: 02 · Đăng ký và xác thực ba vai trò, làm mới phiên
 ok 2 - 02 · Đăng ký và xác thực ba vai trò, làm mới phiên
   ---
-  duration_ms: 902.001021
+  duration_ms: 1051.563622
   ...
 # Subtest: 03 · Danh mục và hồ sơ học viên
 ok 3 - 03 · Danh mục và hồ sơ học viên
   ---
-  duration_ms: 41.292231
+  duration_ms: 185.430477
   ...
 # Subtest: 04 · Hồ sơ gia sư, học phí, kiểm tra trùng giờ và tài liệu
 ok 4 - 04 · Hồ sơ gia sư, học phí, kiểm tra trùng giờ và tài liệu
   ---
-  duration_ms: 282.355149
+  duration_ms: 477.731434
   ...
 # Subtest: 05 · Tìm theo môn, giá và địa điểm; dữ liệu công khai
 ok 5 - 05 · Tìm theo môn, giá và địa điểm; dữ liệu công khai
   ---
-  duration_ms: 39.510045
+  duration_ms: 192.93704
   ...
 # Subtest: 06 · Tin chờ duyệt, từ chối, chỉnh sửa và mở tin
 ok 6 - 06 · Tin chờ duyệt, từ chối, chỉnh sửa và mở tin
   ---
-  duration_ms: 89.564915
+  duration_ms: 253.399746
   ...
 # Subtest: 07 · Điểm phù hợp có lý do và lịch trùng
 ok 7 - 07 · Điểm phù hợp có lý do và lịch trùng
   ---
-  duration_ms: 18.975804
+  duration_ms: 43.164518
   ...
 # Subtest: 08 · Ứng tuyển một lần và quản lý danh sách ứng viên
 ok 8 - 08 · Ứng tuyển một lần và quản lý danh sách ứng viên
   ---
-  duration_ms: 71.513172
+  duration_ms: 164.959141
   ...
 # Subtest: 09 · Giao dịch chấp nhận tạo một lớp, một phòng và đóng tin
 ok 9 - 09 · Giao dịch chấp nhận tạo một lớp, một phòng và đóng tin
   ---
-  duration_ms: 71.117637
+  duration_ms: 189.909427
   ...
 # Subtest: 10 · Hai trình khách Socket.IO nhận và lưu tin nhắn
 ok 10 - 10 · Hai trình khách Socket.IO nhận và lưu tin nhắn
   ---
-  duration_ms: 61.643337
+  duration_ms: 215.991023
   ...
 # Subtest: 11 · Gửi tệp trong phòng và đọc thông báo
 ok 11 - 11 · Gửi tệp trong phòng và đọc thông báo
   ---
-  duration_ms: 72.586498
+  duration_ms: 254.11701
   ...
 # Subtest: 12 · Đặt lịch, xác nhận học thử, kết thúc và đánh giá duy nhất
 ok 12 - 12 · Đặt lịch, xác nhận học thử, kết thúc và đánh giá duy nhất
   ---
-  duration_ms: 121.638607
+  duration_ms: 247.385016
   ...
 # Subtest: 13 · Xác minh trung tâm, duyệt tuyển dụng và nhận ứng viên
 ok 13 - 13 · Xác minh trung tâm, duyệt tuyển dụng và nhận ứng viên
   ---
-  duration_ms: 210.97922
+  duration_ms: 800.277098
   ...
 # Subtest: 14 · Yêu thích, báo cáo, phản hồi, thống kê và nhật ký
 ok 14 - 14 · Yêu thích, báo cáo, phản hồi, thống kê và nhật ký
   ---
-  duration_ms: 111.174676
+  duration_ms: 221.142749
   ...
 # Subtest: 15 · Sửa bằng cấp chuyển lại chờ duyệt; quản lý trạng thái người dùng
 ok 15 - 15 · Sửa bằng cấp chuyển lại chờ duyệt; quản lý trạng thái người dùng
   ---
-  duration_ms: 99.718181
+  duration_ms: 136.375986
   ...
 # Subtest: 16 · Đặt lại và thay mật khẩu, kết thúc phiên
 ok 16 - 16 · Đặt lại và thay mật khẩu, kết thúc phiên
   ---
-  duration_ms: 352.929756
+  duration_ms: 780.45587
   ...
 # Subtest: 17 · Phí tùy chọn chỉ tính vào doanh thu sau khi đối soát
 ok 17 - 17 · Phí tùy chọn chỉ tính vào doanh thu sau khi đối soát
   ---
-  duration_ms: 145.481773
+  duration_ms: 248.276433
   ...
-1..17
-# tests 17
+# Subtest: 18 · Hai lệnh nhận đồng thời cho một chỗ: chỉ tạo một lớp
+ok 18 - 18 · Hai lệnh nhận đồng thời cho một chỗ: chỉ tạo một lớp
+  ---
+  duration_ms: 3900.413847
+  ...
+# Lượt 1: HTTP 409/200, 1 lớp, 1 phòng, 1 phiếu, tin đóng.
+# Lượt 2: HTTP 409/200, 1 lớp, 1 phòng, 1 phiếu, tin đóng.
+# Lượt 3: HTTP 409/200, 1 lớp, 1 phòng, 1 phiếu, tin đóng.
+# Lượt 4: HTTP 409/200, 1 lớp, 1 phòng, 1 phiếu, tin đóng.
+# Lượt 5: HTTP 200/409, 1 lớp, 1 phòng, 1 phiếu, tin đóng.
+# Lượt 6: HTTP 200/409, 1 lớp, 1 phòng, 1 phiếu, tin đóng.
+# Lượt 7: HTTP 409/200, 1 lớp, 1 phòng, 1 phiếu, tin đóng.
+# Lượt 8: HTTP 200/409, 1 lớp, 1 phòng, 1 phiếu, tin đóng.
+# Lượt 9: HTTP 409/200, 1 lớp, 1 phòng, 1 phiếu, tin đóng.
+# Lượt 10: HTTP 409/200, 1 lớp, 1 phòng, 1 phiếu, tin đóng.
+1..18
+# tests 18
 # suites 0
-# pass 17
+# pass 18
 # fail 0
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 4633.027389
+# duration_ms 11851.078323

@@ -25,7 +25,15 @@ Object.assign(process.env, {
 });
 const { connect, dataDir } = require('../src/config');
 const app = require('../src/app');
-const { User, OtpCode, Match, Conversation } = require('../src/models');
+const {
+  User,
+  OtpCode,
+  Match,
+  Conversation,
+  Application,
+  ClassRequest,
+  Payment,
+} = require('../src/models');
 const { sockets } = require('../src/services/chat');
 const mail = require('../src/utils/email.util');
 const { encrypt, decrypt, maskIdCard } = require('../src/utils/crypto.util');
@@ -337,4 +345,63 @@ test('17 · Phí tùy chọn chỉ tính vào doanh thu sau khi đối soát', a
   assert.equal((await admin.get('/admin/stats')).revenue, 0);
   await admin.patch('/admin/payments/' + items[0].id, { action: 'confirm' });
   assert.equal((await admin.get('/admin/stats')).revenue, 10000);
+});
+test('18 · Hai lệnh nhận đồng thời cho một chỗ: chỉ tạo một lớp', async (context) => {
+  const otherTutor = account('tutor', 6);
+  await otherTutor.register();
+  await otherTutor.put('/tutors/me', { ...teacher, idCardNo: '000000000006' });
+  await otherTutor.put('/tutors/me/subjects', [{ subjectId, level: 'THPT', pricePerSession: 180000 }]);
+  for (const type of ['cccd', 'degree'])
+    await otherTutor.post('/tutors/me/documents', await document(type), 201);
+  for (const person of [tutor, otherTutor])
+    await admin.patch('/admin/verifications/' + person.id, { action: 'approve' });
+  await student.login();
+
+  const accept = async (applicationId) => {
+    const response = await fetch(`${url}/api/v1/applications/${applicationId}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${student.token}` },
+      body: JSON.stringify({ action: 'accept' }),
+    });
+    const result = await response.json();
+    return { status: response.status, matchId: result.data?.matchId, applicationId };
+  };
+  for (let round = 1; round <= 10; round++) {
+    const request = await student.post(
+      '/class-requests',
+      {
+        subjectId,
+        level: 'THPT',
+        mode: 'online',
+        province: 'Đắk Lắk',
+        district: 'Buôn Ma Thuột',
+        budget: 200000,
+        sessionsPerWeek: 2,
+        preferredSchedule: 'Thứ 2 19:00',
+        description: 'Ôn tập hàm số',
+      },
+      201,
+    );
+    await admin.patch('/admin/posts/request/' + request.id, { action: 'approve' });
+    const offer = { targetType: 'request', targetId: request.id, agreedFee: 10000 };
+    const first = await tutor.post('/applications', offer, 201);
+    const second = await otherTutor.post('/applications', offer, 201);
+    const results = await Promise.all([accept(first.id), accept(second.id)]);
+    const [winner, other] = [...results].sort((left, right) => left.status - right.status);
+    assert.deepEqual([winner.status, other.status], [200, 409]);
+    assert.equal((await ClassRequest.findById(request.id)).status, 'closed');
+    const matches = await Match.find({ source_id: request.id });
+    assert.equal(matches.length, 1);
+    assert.equal(matches[0].id, winner.matchId);
+    const chosen = await Application.findById(winner.applicationId);
+    assert.equal(chosen.status, 'accepted');
+    assert.equal(String(chosen.match_id), winner.matchId);
+    assert.ok(chosen.tutor_id.equals(matches[0].tutor_id));
+    assert.equal((await Application.findById(other.applicationId)).status, 'rejected');
+    assert.equal(await Conversation.countDocuments({ match_id: winner.matchId }), 1);
+    assert.equal(await Payment.countDocuments({ match_id: winner.matchId }), 1);
+    context.diagnostic(
+      `Lượt ${round}: HTTP ${results.map((item) => item.status).join('/')}, 1 lớp, 1 phòng, 1 phiếu, tin đóng.`,
+    );
+  }
 });

@@ -1,0 +1,9 @@
+Mã	Lịch yêu cầu	Ngân sách (đ)	Điểm	Lý do
+A	Thứ 2 19:00	200000	90	Đúng môn; Cùng cấp học; Phù hợp khu vực; Đúng hình thức; Trong ngân sách; Trùng lịch
+B	Thứ 2 18:00	200000	90	Đúng môn; Cùng cấp học; Phù hợp khu vực; Đúng hình thức; Trong ngân sách; Trùng lịch
+C	Thứ 2 21:00	200000	80	Đúng môn; Cùng cấp học; Phù hợp khu vực; Đúng hình thức; Trong ngân sách
+D	Thứ 2 19:00	180000	90	Đúng môn; Cùng cấp học; Phù hợp khu vực; Đúng hình thức; Trong ngân sách; Trùng lịch
+E	Thứ 2 19:00	179999	75	Đúng môn; Cùng cấp học; Phù hợp khu vực; Đúng hình thức; Trùng lịch
+F	Thứ 2 21:00	179999	65	Đúng môn; Cùng cấp học; Phù hợp khu vực; Đúng hình thức
+G	Thứ 2	200000	90	Đúng môn; Cùng cấp học; Phù hợp khu vực; Đúng hình thức; Trong ngân sách; Trùng lịch
+H	Thứ 3 19:00	200000	80	Đúng môn; Cùng cấp học; Phù hợp khu vực; Đúng hình thức; Trong ngân sách
