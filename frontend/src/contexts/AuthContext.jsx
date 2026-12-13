@@ -1,87 +1,43 @@
-/**
- * ngữ cảnh xác thực người dùng (auth context)
- * quản lý trạng thái đăng nhập, thông tin người dùng và token trong toàn ứng dụng
- * tuân thủ chuẩn bảo mật tầng 1: lưu trữ access token trong memory (ram), không lưu trong localstorage
- */
-
-import React, { createContext, useContext, useState, useEffect } from 'react';
-import { setAccessToken, setLogoutHandler } from '../services/axiosClient';
-import { authService } from '../services/auth.service';
-
-const AuthContext = createContext(null);
-
-export const AuthProvider = ({ children }) => {
-  const [user, setUser] = useState(null);
-  const [isLoading, setIsLoading] = useState(true);
-
-  // hàm đăng xuất
-  const logout = async () => {
-    try {
-      await authService.logout();
-    } catch (error) {
-      console.warn('lỗi khi gọi api logout:', error);
-    } finally {
-      setAccessToken(null);
-      setUser(null);
-    }
-  };
-
-  // cập nhật thông tin đăng nhập
-  const login = (userData, token) => {
-    setAccessToken(token);
-    setUser(userData);
-  };
-
-  // hàm cập nhật một phần dữ liệu người dùng
-  const updateUser = (updatedData) => {
-    setUser((prev) => (prev ? { ...prev, ...updatedData } : null));
-  };
-
-  // khi ứng dụng khởi chạy lần đầu: tự động thử khôi phục phiên từ refresh token (nằm trong cookie httponly)
-  useEffect(() => {
-    // đăng ký hàm logout callback với axios interceptor
-    setLogoutHandler(() => {
-      setUser(null);
-    });
-
-    const initAuth = async () => {
-      try {
-        // thử lấy thông tin người dùng hiện tại nếu cookie refresh còn hạn
-        const meRes = await authService.getMe();
-        if (meRes.success && meRes.data) {
-          setUser(meRes.data);
-        }
-      } catch (error) {
-        // chưa đăng nhập hoặc cookie hết hạn, trạng thái vẫn là khách vãng lai
-        setUser(null);
-      } finally {
-        setIsLoading(false);
-      }
+import {createContext,useContext,useEffect,useState} from 'react';
+import {io} from 'socket.io-client';
+import api,{getAccessToken,setAccessToken,setHandlers,renew,socketOrigin} from '../services/axiosClient';
+const AuthContext=createContext(null);
+export const useAuth=()=>useContext(AuthContext);
+export function AuthProvider({children}){
+  const [user,setUser]=useState(null);
+  const [isLoading,setLoading]=useState(true);
+  const [socket,setSocket]=useState();
+  const [unread,setUnread]=useState(0);
+  const [favoriteIds,setFavorites]=useState([]);
+  const [revision,refresh]=useState(0);
+  const [notice,setNotice]=useState('');
+  const flash=text=>setNotice({text});
+  useEffect(()=>{if(notice){const timer=setTimeout(()=>setNotice(''),3600);return()=>clearTimeout(timer)}},[notice]);
+  const clear=()=>{setUser(null);setFavorites([]);setUnread(0)};
+  const loadUser=async()=>{const result=await api.get('/users/me');setUser(result.data)};
+  const login=(account,token)=>{setAccessToken(token);setUser(account)};
+  const logout=async()=>{await api.post('/auth/logout');setAccessToken(null);clear()};
+  useEffect(()=>{
+    let live=true;
+    setHandlers(clear);
+    renew().then(()=>{if(live)return loadUser()}).catch(()=>{}).finally(()=>{if(live)setLoading(false)});
+    return()=>{live=false};
+  },[]);
+  useEffect(()=>{
+    if(!user)return;
+    let active=true;
+    const client=io(socketOrigin,{auth:callback=>callback({token:getAccessToken()})});
+    setSocket(client);
+    const sync=()=>{
+      api.get('/notifications?limit=1').then(result=>{if(active)setUnread(result.data.unread)}).catch(()=>{});
+      api.get('/favorites?compact=1').then(result=>{if(active)setFavorites(result.data.map(row=>row.targetId))}).catch(()=>{});
     };
-
-    initAuth();
-  }, []);
-
-  const value = {
-    user,
-    isAuthenticated: !!user,
-    isLoading,
-    login,
-    logout,
-    updateUser,
-  };
-
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
-};
-
-/**
- * hook tùy biến để sử dụng thông tin xác thực dễ dàng trong các component
- */
-export const useAuth = () => {
-  const context = useContext(AuthContext);
-  if (!context) {
-    throw new Error('useAuth phải được sử dụng bên trong AuthProvider');
-  }
-  return context;
-};
-
+    client.on('connect',sync);
+    client.on('notification',note=>{setUnread(count=>count+1);refresh(count=>count+1);flash(note.content)});
+    const reconnect=()=>{if(active&&getAccessToken())renew().then(()=>{if(active)client.connect()}).catch(()=>{})};
+    client.on('disconnect',reason=>{if(reason==='io server disconnect')reconnect()});
+    client.on('connect_error',error=>{if(error.message==='UNAUTHORIZED')reconnect()});
+    return()=>{active=false;client.removeAllListeners();client.disconnect();setSocket(null)};
+  },[user?.id]);
+  return <AuthContext.Provider value={{user,isLoading,isAuthenticated:!!user,loadUser,login,logout,unread,setUnread,revision,socket,favoriteIds,setFavorites,flash}}>{children}<div role="status" className={notice?'toast':''}>{notice?.text}</div></AuthContext.Provider>;
+}

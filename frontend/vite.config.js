@@ -10,7 +10,10 @@ export default defineConfig({
   server: {
     port: 5173,
     open: false,
-    host: true,
+    host: 'localhost',
+    proxy: {
+      '/api': process.env.API_PROXY || 'http://127.0.0.1:5000',
+      '/socket.io': {target:process.env.API_PROXY || 'http://127.0.0.1:5000', ws:true},
+    },
   },
 });
-
