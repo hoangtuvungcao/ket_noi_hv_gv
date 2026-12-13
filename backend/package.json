@@ -6,7 +6,10 @@
   "scripts": {
     "start": "node server.js",
     "dev": "node --watch server.js",
-    "test": "node test-sprint1.js"
+    "test": "node --test test/*.test.js",
+    "setup": "node scripts/setup.js",
+    "seed": "node scripts/seed.js",
+    "demo": "node scripts/seed.js --demo"
   },
   "dependencies": {
     "bcrypt": "^6.0.0",
