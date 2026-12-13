@@ -17,12 +17,12 @@ const {
   transaction,
 } = require('../utils/http');
 const fee = () => Number(process.env.CONNECTION_FEE || 0);
-async function createFee(match) {
-  if (fee())
+async function createFee(match, amount) {
+  if (amount)
     await Payment.create({
       user_id: match.tutor_id,
       match_id: match.id,
-      amount: fee(),
+      amount,
       reference: 'GSV' + crypto.randomBytes(6).toString('hex').toUpperCase(),
     });
 }
@@ -96,4 +96,4 @@ router.patch(
     return present(payment);
   }),
 );
-module.exports = { router, createFee };
+module.exports = { router, fee, createFee };

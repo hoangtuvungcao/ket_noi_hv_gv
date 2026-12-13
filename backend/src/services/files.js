@@ -6,6 +6,19 @@ const multer = require('multer');
 const jwt = require('jsonwebtoken');
 const { dataDir } = require('../config');
 const { assert } = require('../utils/http');
+const bucket = process.env.PRIVATE_S3_BUCKET;
+let storage;
+function privateStorage() {
+  if (!storage) {
+    const { S3Client, PutObjectCommand, GetObjectCommand } = require('@aws-sdk/client-s3');
+    storage = {
+      client: new S3Client({ region: process.env.AWS_REGION }),
+      PutObjectCommand,
+      GetObjectCommand,
+    };
+  }
+  return storage;
+}
 const upload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 5 * 1024 * 1024, files: 1, fields: 3 },
@@ -38,11 +51,25 @@ async function store(file, avatar = false) {
       assert(false, 'Ảnh hỏng hoặc quá lớn.', 400);
     }
   }
-  const dir = path.join(dataDir, avatar ? 'avatars' : 'private');
-  await fs.mkdir(dir, { recursive: true, mode: 0o700 });
   const key = crypto.randomUUID() + (pdf ? '.pdf' : '.webp');
-  await fs.writeFile(path.join(dir, key), bytes, { flag: 'wx', mode: 0o600 });
-  return { key, mime: pdf ? 'application/pdf' : 'image/webp' };
+  const mime = pdf ? 'application/pdf' : 'image/webp';
+  if (!avatar && bucket) {
+    const { client, PutObjectCommand } = privateStorage();
+    await client.send(
+      new PutObjectCommand({
+        Bucket: bucket,
+        Key: key,
+        Body: bytes,
+        ContentType: mime,
+        ServerSideEncryption: 'AES256',
+      }),
+    );
+  } else {
+    const dir = path.join(dataDir, avatar ? 'avatars' : 'private');
+    await fs.mkdir(dir, { recursive: true, mode: 0o700 });
+    await fs.writeFile(path.join(dir, key), bytes, { flag: 'wx', mode: 0o600 });
+  }
+  return { key, mime };
 }
 function signedURL(id, user) {
   const token = jwt.sign(
@@ -52,10 +79,16 @@ function signedURL(id, user) {
   );
   return `/documents/${id}?ticket=${token}`;
 }
-function download(res, key) {
+async function download(res, key) {
   assert(/^[\da-f-]{36}\.(pdf|webp)$/.test(key));
   res.set('Cache-Control', 'no-store');
   res.set('Content-Security-Policy', "default-src 'none'; sandbox");
+  if (bucket) {
+    const { client, GetObjectCommand } = privateStorage();
+    const object = await client.send(new GetObjectCommand({ Bucket: bucket, Key: key }));
+    res.attachment('tai-lieu' + path.extname(key));
+    return require('node:stream/promises').pipeline(object.Body, res);
+  }
   return new Promise((resolve, reject) =>
     res.download(path.join(dataDir, 'private', key), 'tai-lieu' + path.extname(key), (error) =>
       error ? reject(error) : resolve(),

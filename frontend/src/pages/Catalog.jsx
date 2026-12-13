@@ -430,7 +430,12 @@ function Connect({ item, tutor }) {
         event.preventDefault();
         const form = readForm(event);
         action.run(async () => {
-          await api.post('/applications', { targetType: item.type, targetId: item.id, ...form });
+          await api.post('/applications', {
+            targetType: item.type,
+            targetId: item.id,
+            agreedFee: policy.data.fee,
+            ...form,
+          });
           navigate('/dashboard/applications');
         }, 'Đã gửi đơn ứng tuyển');
       }}
@@ -443,10 +448,19 @@ function Connect({ item, tutor }) {
         placeholder="Kinh nghiệm, lịch dạy phù hợp…"
         required
       />
-      <State source={policy}>{({fee}) => <>
-        {fee > 0 && <label className="consent"><input type="checkbox" required/>Tôi đồng ý trả phí kết nối {money(fee)} nếu được nhận lớp.</label>}
-        <Submit action={action}>Ứng tuyển</Submit>
-      </>}</State>
+      <State source={policy}>
+        {({ fee }) => (
+          <>
+            {fee > 0 && (
+              <label className="consent">
+                <input type="checkbox" required />
+                Tôi đồng ý trả phí kết nối {money(fee)} nếu được nhận lớp.
+              </label>
+            )}
+            <Submit action={action}>Ứng tuyển</Submit>
+          </>
+        )}
+      </State>
     </form>
   );
 }

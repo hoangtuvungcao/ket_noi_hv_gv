@@ -6,6 +6,8 @@ const production = process.env.NODE_ENV === 'production';
 const origin = process.env.CLIENT_URL || 'http://localhost:5173';
 const dataDir = path.resolve(__dirname, '..', process.env.DATA_DIR || '.data');
 async function connect() {
+  if (process.env.PRIVATE_S3_BUCKET && !process.env.AWS_REGION)
+    throw Error('Thiếu AWS_REGION cho kho riêng tư.');
   const fee = Number(process.env.CONNECTION_FEE || 0);
   if (
     !Number.isSafeInteger(fee) ||

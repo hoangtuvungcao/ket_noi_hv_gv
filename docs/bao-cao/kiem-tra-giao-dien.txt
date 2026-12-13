@@ -1,0 +1,24 @@
+01-home {"heading":"Tìm đúng gia sư,học đúng cách","overflow":0,"badImage":false}
+02-mobile {"heading":"Tìm đúng gia sư,học đúng cách","overflow":0,"badImage":false}
+03-tablet {"heading":"Tìm đúng gia sư,học đúng cách","overflow":0,"badImage":false}
+04-search {"heading":"Tìm gia sư","overflow":0,"badImage":false}
+05-tutor {"heading":"Nguyễn Minh Anh","overflow":0,"badImage":false}
+06-jobs {"heading":"Việc tại trung tâm","overflow":0,"badImage":false}
+07-register {"heading":"Tạo tài khoản","overflow":0,"badImage":false}
+08-classes {"heading":"Tìm lớp dạy","overflow":0,"badImage":false}
+09-phone-search {"heading":"Tìm gia sư","overflow":0,"badImage":false}
+10-posts {"heading":"Tin của tôi","overflow":0,"badImage":false}
+11-applications {"heading":"Tiếng Anh · THPT","overflow":0,"badImage":false}
+12-new {"heading":"Đăng yêu cầu tìm gia sư","overflow":0,"badImage":false}
+13-classes {"heading":"Lớp của tôi","overflow":0,"badImage":false}
+14-detail {"heading":"Toán · THPT","overflow":0,"badImage":false}
+15-chat {"heading":"Tin nhắn","overflow":0,"badImage":false}
+16-chat-phone {"heading":"Tin nhắn","overflow":0,"badImage":false}
+22-profile {"heading":"Hồ sơ của tôi","overflow":0,"badImage":false}
+23-applications {"heading":"Đơn ứng tuyển","overflow":0,"badImage":false}
+24-center {"heading":"Tuyển gia sư","overflow":0,"badImage":false}
+17-stats {"heading":"Thống kê","overflow":0,"badImage":false}
+18-posts {"heading":"Duyệt tin đăng","overflow":0,"badImage":false}
+19-users {"heading":"Người dùng","overflow":0,"badImage":false}
+20-audit {"heading":"Nhật ký hệ thống","overflow":0,"badImage":false}
+21-phone-admin {"heading":"Thống kê","overflow":0,"badImage":false}

@@ -17,7 +17,8 @@ const {
   audit,
 } = require('../utils/http');
 const { decrypt } = require('../utils/crypto.util');
-const { approved, profiles, active } = require('../services/profiles');
+const { approved, profiles } = require('../services/profiles');
+const { fee, createFee } = require('./payments');
 const { posts, targetType, ownerId, postTitle, visibleFilter } = require('../services/catalog');
 const members = guard('student', 'tutor', 'center');
 const queryFor = (req) => validate({ ...paging, status: text(30) }, req.query);
@@ -30,11 +31,18 @@ router.post(
       targetType: type,
       targetId,
       message,
+      agreedFee,
     } = validate(
-      { targetType: Joi.string().valid('request', 'job').required(), targetId: oid, message: text(700) },
+      {
+        targetType: Joi.string().valid('request', 'job').required(),
+        targetId: oid,
+        message: text(700),
+        agreedFee: Joi.number().integer().min(0).default(0),
+      },
       req.body,
     );
     checkPublic(message);
+    assert(agreedFee === fee(), 'Phí kết nối đã thay đổi. Tải lại trang để xác nhận mức phí.', 409);
     const { Model, target } = posts[type];
     const { post, application } = await transaction(async () => {
       await approved(req.user.id);
@@ -45,6 +53,7 @@ router.post(
       assert(post, 'Tin đã đóng hoặc không khả dụng.', 409);
       const application = await Application.create({
         target_type: target,
+        connection_fee: agreedFee,
         target_id: targetId,
         tutor_id: req.user.id,
         message,
@@ -115,7 +124,7 @@ router.patch(
           fee: post.budget || post.salary,
         });
         await Conversation.create({ match_id: match.id, participants: [req.user.id, row.tutor_id] });
-        await require('./payments').createFee(match);
+        await createFee(match, row.connection_fee);
         row.match_id = match.id;
         if (type === 'job') post.filled++;
         if (type === 'request' || post.filled >= post.quantity) {

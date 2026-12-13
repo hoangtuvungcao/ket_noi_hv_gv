@@ -11,6 +11,7 @@ const sharp = require('sharp');
 const id = crypto.randomBytes(8).toString('hex');
 const dbName = 'gsv_test_' + id;
 process.env.CONNECTION_FEE = '10000';
+process.env.PRIVATE_S3_BUCKET = '';
 process.env.TRANSFER_INSTRUCTIONS = 'Chỉ thử nghiệm, không chuyển tiền.';
 Object.assign(process.env, {
   NODE_ENV: 'test',
@@ -204,7 +205,13 @@ test('07 · Điểm phù hợp có lý do và lịch trùng', async () => {
   assert.ok(suggestion.reasons.includes('Trùng lịch'));
 });
 test('08 · Ứng tuyển một lần và quản lý danh sách ứng viên', async () => {
-  const body = { targetType: 'request', targetId: post.id, message: 'Dạy thử tối thứ hai' };
+  const policy = await guest.get('/payments/policy');
+  const body = {
+    targetType: 'request',
+    targetId: post.id,
+    message: 'Dạy thử tối thứ hai',
+    agreedFee: policy.fee,
+  };
   application = await tutor.post('/applications', body, 201);
   await tutor.post('/applications', body, 409);
   assert.equal((await student.get('/class-requests/' + post.id + '/applications')).length, 1);
@@ -276,7 +283,11 @@ test('13 · Xác minh trung tâm, duyệt tuyển dụng và nhận ứng viên'
   );
   await admin.patch('/admin/posts/job/' + job.id, { action: 'approve' });
   assert.equal((await guest.get('/center-jobs?salaryMin=150000')).total, 1);
-  const row = await tutor.post('/applications', { targetType: 'job', targetId: job.id }, 201);
+  const row = await tutor.post(
+    '/applications',
+    { targetType: 'job', targetId: job.id, agreedFee: 10000 },
+    201,
+  );
   const chosen = await center.patch('/applications/' + row.id, { action: 'accept' });
   assert.ok(chosen.matchId);
   assert.equal((await guest.get('/center-jobs')).total, 0);

@@ -112,7 +112,10 @@ export function Stats() {
               </section>
               <div className="panel stack">
                 <h2>Tài khoản theo vai trò</h2>
-                <div className="row between line"><span>Phí kết nối đã đối soát</span><b>{money(data.revenue)}</b></div>
+                <div className="row between line">
+                  <span>Phí kết nối đã đối soát</span>
+                  <b>{money(data.revenue)}</b>
+                </div>
                 {data.roles.map((row) => (
                   <div key={row._id} className="row between line">
                     <span>{roles[row._id]}</span>

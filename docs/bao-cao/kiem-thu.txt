@@ -1,0 +1,103 @@
+
+> ket-noi-gia-su-hoc-vien@1.0.0 test:backend
+> npm --prefix backend run test
+
+
+> backend@1.0.0 test
+> node --test test/*.test.js
+
+TAP version 13
+# Subtest: 01 · Mã hóa, giải mã và che số căn cước
+ok 1 - 01 · Mã hóa, giải mã và che số căn cước
+  ---
+  duration_ms: 636.516766
+  ...
+# Subtest: 02 · Đăng ký và xác thực ba vai trò, làm mới phiên
+ok 2 - 02 · Đăng ký và xác thực ba vai trò, làm mới phiên
+  ---
+  duration_ms: 902.001021
+  ...
+# Subtest: 03 · Danh mục và hồ sơ học viên
+ok 3 - 03 · Danh mục và hồ sơ học viên
+  ---
+  duration_ms: 41.292231
+  ...
+# Subtest: 04 · Hồ sơ gia sư, học phí, kiểm tra trùng giờ và tài liệu
+ok 4 - 04 · Hồ sơ gia sư, học phí, kiểm tra trùng giờ và tài liệu
+  ---
+  duration_ms: 282.355149
+  ...
+# Subtest: 05 · Tìm theo môn, giá và địa điểm; dữ liệu công khai
+ok 5 - 05 · Tìm theo môn, giá và địa điểm; dữ liệu công khai
+  ---
+  duration_ms: 39.510045
+  ...
+# Subtest: 06 · Tin chờ duyệt, từ chối, chỉnh sửa và mở tin
+ok 6 - 06 · Tin chờ duyệt, từ chối, chỉnh sửa và mở tin
+  ---
+  duration_ms: 89.564915
+  ...
+# Subtest: 07 · Điểm phù hợp có lý do và lịch trùng
+ok 7 - 07 · Điểm phù hợp có lý do và lịch trùng
+  ---
+  duration_ms: 18.975804
+  ...
+# Subtest: 08 · Ứng tuyển một lần và quản lý danh sách ứng viên
+ok 8 - 08 · Ứng tuyển một lần và quản lý danh sách ứng viên
+  ---
+  duration_ms: 71.513172
+  ...
+# Subtest: 09 · Giao dịch chấp nhận tạo một lớp, một phòng và đóng tin
+ok 9 - 09 · Giao dịch chấp nhận tạo một lớp, một phòng và đóng tin
+  ---
+  duration_ms: 71.117637
+  ...
+# Subtest: 10 · Hai trình khách Socket.IO nhận và lưu tin nhắn
+ok 10 - 10 · Hai trình khách Socket.IO nhận và lưu tin nhắn
+  ---
+  duration_ms: 61.643337
+  ...
+# Subtest: 11 · Gửi tệp trong phòng và đọc thông báo
+ok 11 - 11 · Gửi tệp trong phòng và đọc thông báo
+  ---
+  duration_ms: 72.586498
+  ...
+# Subtest: 12 · Đặt lịch, xác nhận học thử, kết thúc và đánh giá duy nhất
+ok 12 - 12 · Đặt lịch, xác nhận học thử, kết thúc và đánh giá duy nhất
+  ---
+  duration_ms: 121.638607
+  ...
+# Subtest: 13 · Xác minh trung tâm, duyệt tuyển dụng và nhận ứng viên
+ok 13 - 13 · Xác minh trung tâm, duyệt tuyển dụng và nhận ứng viên
+  ---
+  duration_ms: 210.97922
+  ...
+# Subtest: 14 · Yêu thích, báo cáo, phản hồi, thống kê và nhật ký
+ok 14 - 14 · Yêu thích, báo cáo, phản hồi, thống kê và nhật ký
+  ---
+  duration_ms: 111.174676
+  ...
+# Subtest: 15 · Sửa bằng cấp chuyển lại chờ duyệt; quản lý trạng thái người dùng
+ok 15 - 15 · Sửa bằng cấp chuyển lại chờ duyệt; quản lý trạng thái người dùng
+  ---
+  duration_ms: 99.718181
+  ...
+# Subtest: 16 · Đặt lại và thay mật khẩu, kết thúc phiên
+ok 16 - 16 · Đặt lại và thay mật khẩu, kết thúc phiên
+  ---
+  duration_ms: 352.929756
+  ...
+# Subtest: 17 · Phí tùy chọn chỉ tính vào doanh thu sau khi đối soát
+ok 17 - 17 · Phí tùy chọn chỉ tính vào doanh thu sau khi đối soát
+  ---
+  duration_ms: 145.481773
+  ...
+1..17
+# tests 17
+# suites 0
+# pass 17
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 4633.027389

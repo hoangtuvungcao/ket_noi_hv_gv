@@ -1,0 +1,7 @@
+OK Đăng nhập ba vai trò trên ba phiên Chrome độc lập
+OK Học viên gửi yêu cầu mới
+OK Quản trị viên duyệt đúng tin vừa gửi
+OK Gia sư ứng tuyển từ danh sách lớp công khai
+OK Nhận gia sư, tạo lớp học thử
+OK Tin nhắn đến cửa sổ gia sư không cần tải lại
+OK Xác nhận học thử, gửi đánh giá và kết thúc lớp
