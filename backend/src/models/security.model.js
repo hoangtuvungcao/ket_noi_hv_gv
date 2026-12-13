@@ -29,6 +29,7 @@ const otpCodeSchema = new mongoose.Schema(
       type: String,
       required: true,
     },
+    attempts: { type: Number, default: 0 },
     // loại mục đích: xác thực email hoặc đặt lại mật khẩu
     type: {
       type: String,
@@ -118,15 +119,16 @@ const auditLogSchema = new mongoose.Schema(
       type: String,
       default: '',
     },
+    reason: String,
   },
   {
     timestamps: { createdAt: 'created_at', updatedAt: false },
   }
 );
 
+otpCodeSchema.index({email: 1, type: 1}, {unique: true});
 module.exports = {
   OtpCode: mongoose.model('OtpCode', otpCodeSchema),
   RefreshToken: mongoose.model('RefreshToken', refreshTokenSchema),
   AuditLog: mongoose.model('AuditLog', auditLogSchema),
 };
-

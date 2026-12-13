@@ -116,8 +116,9 @@ const matchSchema = new mongoose.Schema(
   }
 );
 
+applicationSchema.add({reason:String,match_id:mongoose.Schema.Types.ObjectId});
+matchSchema.index({source_id:1,tutor_id:1},{unique:true});
 module.exports = {
   Application: mongoose.model('Application', applicationSchema),
   Match: mongoose.model('Match', matchSchema),
 };
-

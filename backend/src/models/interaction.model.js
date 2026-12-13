@@ -242,6 +242,10 @@ const favoriteSchema = new mongoose.Schema(
 // chống trùng lặp khi người dùng bấm yêu thích nhiều lần
 favoriteSchema.index({ user_id: 1, target_type: 1, target_id: 1 }, { unique: true });
 
+reportSchema.add({resolution:String});
+conversationSchema.index({match_id:1},{unique:true});
+messageSchema.index({conversation_id:1,_id:-1});
+notificationSchema.index({user_id:1, is_read:1, created_at:-1});
 module.exports = {
   Review: mongoose.model('Review', reviewSchema),
   Conversation: mongoose.model('Conversation', conversationSchema),
@@ -250,4 +254,3 @@ module.exports = {
   Report: mongoose.model('Report', reportSchema),
   Favorite: mongoose.model('Favorite', favoriteSchema),
 };
-

@@ -85,7 +85,7 @@ const classRequestSchema = new mongoose.Schema(
     // - cancelled: học viên tự hủy tin
     status: {
       type: String,
-      enum: ['pending_review', 'open', 'closed', 'cancelled'],
+      enum: ['pending_review', 'open', 'closed', 'cancelled', 'rejected'],
       default: 'pending_review',
       index: true,
     },
@@ -126,7 +126,7 @@ const centerJobSchema = new mongoose.Schema(
     },
     // mức lương trung tâm chi trả
     salary: {
-      type: String,
+      type: Number,
       required: true,
     },
     // yêu cầu đối với ứng viên gia sư
@@ -156,7 +156,7 @@ const centerJobSchema = new mongoose.Schema(
     // trạng thái tin tuyển dụng
     status: {
       type: String,
-      enum: ['pending_review', 'open', 'closed'],
+      enum: ['pending_review', 'open', 'closed', 'cancelled', 'rejected'],
       default: 'pending_review',
       index: true,
     },
@@ -171,8 +171,12 @@ const centerJobSchema = new mongoose.Schema(
   }
 );
 
+centerJobSchema.add({province: {type: String, index: true}, filled: {type: Number, default: 0}});
+for (const schema of [classRequestSchema,centerJobSchema]) {
+  schema.add({reject_reason: String, deleted_at: Date, reviewed_at:Date});
+  schema.index({status:1, subject_id:1, province:1, created_at:-1});
+}
 module.exports = {
   ClassRequest: mongoose.model('ClassRequest', classRequestSchema),
   CenterJob: mongoose.model('CenterJob', centerJobSchema),
 };
-

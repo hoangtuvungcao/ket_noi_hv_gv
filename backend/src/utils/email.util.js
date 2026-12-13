@@ -51,12 +51,7 @@ const sendOtpEmail = async (toEmail, otp, type = 'verify_email') => {
     </div>
   `;
 
-  // in log ra màn hình console để tiện theo dõi khi phát triển
-  console.log(`\n================== [MÃ OTP TỰ ĐỘNG SINH] ==================`);
-  console.log(`Gửi tới: ${toEmail}`);
-  console.log(`Mục đích: ${type}`);
-  console.log(`MÃ OTP: >>> ${otp} <<< (hiệu lực 5 phút)`);
-  console.log(`============================================================\n`);
+  if (!transporter && process.env.NODE_ENV === 'development') console.log(`OTP cục bộ (${toEmail}): ${otp}`);
 
   if (transporter) {
     try {
@@ -68,8 +63,7 @@ const sendOtpEmail = async (toEmail, otp, type = 'verify_email') => {
       });
       return true;
     } catch (error) {
-      console.error('lỗi khi gửi email qua smtp:', error.message);
-      // vẫn trả về true trong môi trường thử nghiệm để không làm gián đoạn luồng kiểm thử
+      console.error('Không gửi được email', error.code);
       return false;
     }
   }
@@ -80,4 +74,3 @@ const sendOtpEmail = async (toEmail, otp, type = 'verify_email') => {
 module.exports = {
   sendOtpEmail,
 };
-

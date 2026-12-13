@@ -1,48 +1,12 @@
-/**
- * middleware xử lý lỗi tập trung và xử lý route không tồn tại (404)
- * - không lộ vết lỗi hệ thống (stack trace) ra ngoài môi trường production
- * - chuẩn hóa định dạng trả về đồng nhất
- */
-
-const ApiResponse = require('../utils/response.util');
-
-/**
- * xử lý khi client gọi đến route không tồn tại (404)
- */
-const notFoundHandler = (req, res, next) => {
-  return ApiResponse.error(
-    res,
-    `đường dẫn [${req.method}] ${req.originalUrl} không tồn tại trên máy chủ`,
-    'ROUTE_NOT_FOUND',
-    null,
-    404
-  );
-};
-
-/**
- * bộ bắt lỗi tập trung (global error handler) cho toàn bộ ứng dụng express
- */
-const errorHandler = (err, req, res, next) => {
-  console.error('lỗi máy chủ chưa được xử lý (unhandled error):', err);
-
-  const statusCode = err.statusCode || 500;
-  const message = err.message || 'đã xảy ra lỗi máy chủ nội bộ, vui lòng thử lại sau';
-
-  return res.status(statusCode).json({
-    success: false,
-    error: {
-      code: err.code || 'INTERNAL_SERVER_ERROR',
-      message: statusCode === 500 && process.env.NODE_ENV === 'production'
-        ? 'lỗi máy chủ nội bộ, chúng tôi đang khắc phục'
-        : message,
-      // chỉ hiển thị chi tiết stack trace khi chạy môi trường phát triển (development)
-      stack: process.env.NODE_ENV === 'development' ? err.stack : undefined,
-    },
-  });
-};
-
-module.exports = {
-  notFoundHandler,
-  errorHandler,
-};
-
+const api=require('../utils/response.util');
+function notFoundHandler(req,res){return api.error(res,'Không tìm thấy trang','NOT_FOUND',null,404)}
+function errorHandler(error,req,res,next){
+  if(res.headersSent)return next(error);
+  if(error.code===11000)return api.error(res,'Dữ liệu đã tồn tại. Vui lòng kiểm tra lại.','CONFLICT',null,409);
+  if(error.name==='MulterError')return api.error(res,'Tệp không hợp lệ hoặc vượt quá 5 MB','INVALID_FILE',null,400);
+  if(error.type==='entity.parse.failed'||error.name==='ValidationError'||error.name==='CastError')return api.error(res,'Dữ liệu không hợp lệ','INVALID',null,400);
+  if(error.statusCode>=400 && error.statusCode<500)return api.error(res,error.message,error.code||'INVALID',error.details,error.statusCode);
+  console.error('Lỗi xử lý',req.method,req.route?.path,error.name,error.code);
+  return api.error(res,'Máy chủ chưa xử lý được yêu cầu, vui lòng thử lại.','INTERNAL_ERROR',null,500);
+}
+module.exports={notFoundHandler,errorHandler};

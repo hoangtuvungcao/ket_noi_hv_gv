@@ -28,6 +28,8 @@ const userSchema = new mongoose.Schema(
     phone: {
       type: String,
       trim: true,
+      unique: true,
+      sparse: true,
     },
     // vai trò người dùng trong hệ thống (phân quyền rbac)
     role: {
@@ -60,6 +62,10 @@ const userSchema = new mongoose.Schema(
     last_login: {
       type: Date,
     },
+    agreed_at: Date,
+    lock_until: Date,
+    session_version: { type: Number, default: 0 },
+    super_admin: { type: Boolean, default: false },
     // thời điểm xóa mềm (soft delete), nếu khác null nghĩa là tài khoản đã bị xóa
     deleted_at: {
       type: Date,

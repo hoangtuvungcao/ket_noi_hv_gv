@@ -205,7 +205,7 @@ const tutorDocumentSchema = new mongoose.Schema(
     // loại giấy tờ xác thực: cccd, bằng cấp, thẻ sinh viên, chứng chỉ
     type: {
       type: String,
-      enum: ['cccd', 'degree', 'student_card', 'certificate'],
+      enum: ['cccd', 'degree', 'student_card', 'certificate', 'license'],
       required: true,
     },
     // mã định danh file lưu trữ trong kho riêng tư
@@ -300,10 +300,15 @@ const centerSchema = new mongoose.Schema(
   }
 );
 
+tutorProfileSchema.add({province: {type: String, index: true}});
+tutorProfileSchema.index({verification_status:1, teaching_mode:1, rate_min:1});
+for (const schema of [tutorProfileSchema,centerSchema]) {
+  schema.add({reject_reason: String, reviewed_at: Date, reviewed_by: mongoose.Schema.Types.ObjectId});
+}
+tutorDocumentSchema.add({mime: String, archived_at: Date});
 module.exports = {
   StudentProfile: mongoose.model('StudentProfile', studentProfileSchema),
   TutorProfile: mongoose.model('TutorProfile', tutorProfileSchema),
   TutorDocument: mongoose.model('TutorDocument', tutorDocumentSchema),
   Center: mongoose.model('Center', centerSchema),
 };
-

@@ -97,9 +97,11 @@ const tutorAvailabilitySchema = new mongoose.Schema(
   }
 );
 
+subjectSchema.add({deleted_at: Date});
+subjectSchema.index({name:1,level:1}, {unique:true,partialFilterExpression:{deleted_at:null}});
+tutorSubjectSchema.index({tutor_id:1,subject_id:1,level:1}, {unique:true});
 module.exports = {
   Subject: mongoose.model('Subject', subjectSchema),
   TutorSubject: mongoose.model('TutorSubject', tutorSubjectSchema),
   TutorAvailability: mongoose.model('TutorAvailability', tutorAvailabilitySchema),
 };
-
