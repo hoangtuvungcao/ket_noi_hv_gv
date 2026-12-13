@@ -21,7 +21,7 @@ const authRateLimiter = rateLimit({
       'bạn đã gửi quá nhiều yêu cầu xác thực trong thời gian ngắn, vui lòng thử lại sau 15 phút',
       'TOO_MANY_REQUESTS',
       null,
-      429
+      429,
     );
   },
 });
@@ -40,7 +40,7 @@ const apiRateLimiter = rateLimit({
       'hệ thống đang quá tải hoặc bạn thao tác quá nhanh, vui lòng thử lại sau',
       'TOO_MANY_REQUESTS',
       null,
-      429
+      429,
     );
   },
 });

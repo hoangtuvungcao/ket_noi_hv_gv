@@ -3,6 +3,11 @@
   "version": "1.0.0",
   "description": "Nền tảng kết nối gia sư và học viên",
   "scripts": {
+    "install:all": "npm --prefix backend ci && npm --prefix frontend ci",
+    "setup": "npm --prefix backend run setup",
+    "seed": "npm --prefix backend run seed",
+    "demo": "npm --prefix backend run demo",
+    "start": "npm --prefix backend start",
     "dev:backend": "npm --prefix backend run dev",
     "dev:frontend": "npm --prefix frontend run dev",
     "test:backend": "npm --prefix backend run test",

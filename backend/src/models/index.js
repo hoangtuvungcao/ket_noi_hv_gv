@@ -12,6 +12,7 @@ const { Review, Conversation, Message, Notification, Report, Favorite } = requir
 const { OtpCode, RefreshToken, AuditLog } = require('./security.model');
 
 module.exports = {
+  Payment: require('./payment.model'),
   User,
   StudentProfile,
   TutorProfile,
@@ -34,4 +35,3 @@ module.exports = {
   RefreshToken,
   AuditLog,
 };
-

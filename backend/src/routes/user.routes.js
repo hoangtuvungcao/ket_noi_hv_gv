@@ -11,4 +11,3 @@ const { verifyToken } = require('../middlewares/auth.middleware');
 router.get('/me', verifyToken, userController.getMe);
 
 module.exports = router;
-

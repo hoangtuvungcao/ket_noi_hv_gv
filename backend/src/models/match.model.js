@@ -47,7 +47,7 @@ const applicationSchema = new mongoose.Schema(
   },
   {
     timestamps: { createdAt: 'created_at', updatedAt: 'updated_at' },
-  }
+  },
 );
 
 // đảm bảo mỗi gia sư chỉ ứng tuyển vào 1 bài đăng tối đa 1 lần
@@ -113,11 +113,11 @@ const matchSchema = new mongoose.Schema(
   },
   {
     timestamps: { createdAt: 'created_at', updatedAt: 'updated_at' },
-  }
+  },
 );
 
-applicationSchema.add({reason:String,match_id:mongoose.Schema.Types.ObjectId});
-matchSchema.index({source_id:1,tutor_id:1},{unique:true});
+applicationSchema.add({ reason: String, match_id: mongoose.Schema.Types.ObjectId });
+matchSchema.index({ source_id: 1, tutor_id: 1 }, { unique: true });
 module.exports = {
   Application: mongoose.model('Application', applicationSchema),
   Match: mongoose.model('Match', matchSchema),

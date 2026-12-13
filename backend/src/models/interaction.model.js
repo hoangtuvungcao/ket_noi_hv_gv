@@ -52,7 +52,7 @@ const reviewSchema = new mongoose.Schema(
   },
   {
     timestamps: { createdAt: 'created_at', updatedAt: 'updated_at' },
-  }
+  },
 );
 
 // mỗi người chỉ đánh giá 1 lần cho mỗi lớp học
@@ -89,7 +89,7 @@ const conversationSchema = new mongoose.Schema(
   },
   {
     timestamps: { createdAt: 'created_at', updatedAt: 'updated_at' },
-  }
+  },
 );
 
 // ==========================================
@@ -127,7 +127,7 @@ const messageSchema = new mongoose.Schema(
   },
   {
     timestamps: { createdAt: 'created_at', updatedAt: 'updated_at' },
-  }
+  },
 );
 
 // ==========================================
@@ -164,7 +164,7 @@ const notificationSchema = new mongoose.Schema(
   },
   {
     timestamps: { createdAt: 'created_at', updatedAt: 'updated_at' },
-  }
+  },
 );
 
 // ==========================================
@@ -210,7 +210,7 @@ const reportSchema = new mongoose.Schema(
   },
   {
     timestamps: { createdAt: 'created_at', updatedAt: 'updated_at' },
-  }
+  },
 );
 
 // ==========================================
@@ -236,16 +236,16 @@ const favoriteSchema = new mongoose.Schema(
   },
   {
     timestamps: { createdAt: 'created_at', updatedAt: 'updated_at' },
-  }
+  },
 );
 
 // chống trùng lặp khi người dùng bấm yêu thích nhiều lần
 favoriteSchema.index({ user_id: 1, target_type: 1, target_id: 1 }, { unique: true });
 
-reportSchema.add({resolution:String});
-conversationSchema.index({match_id:1},{unique:true});
-messageSchema.index({conversation_id:1,_id:-1});
-notificationSchema.index({user_id:1, is_read:1, created_at:-1});
+reportSchema.add({ resolution: String });
+conversationSchema.index({ match_id: 1 }, { unique: true });
+messageSchema.index({ conversation_id: 1, _id: -1 });
+notificationSchema.index({ user_id: 1, is_read: 1, created_at: -1 });
 module.exports = {
   Review: mongoose.model('Review', reviewSchema),
   Conversation: mongoose.model('Conversation', conversationSchema),

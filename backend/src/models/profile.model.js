@@ -68,7 +68,7 @@ const studentProfileSchema = new mongoose.Schema(
   },
   {
     timestamps: { createdAt: 'created_at', updatedAt: 'updated_at' },
-  }
+  },
 );
 
 // ==========================================
@@ -176,7 +176,7 @@ const tutorProfileSchema = new mongoose.Schema(
     // điểm đánh giá trung bình (1 đến 5 sao)
     rating_avg: {
       type: Number,
-      default: 5.0,
+      default: 0,
       min: 0,
       max: 5,
     },
@@ -188,7 +188,7 @@ const tutorProfileSchema = new mongoose.Schema(
   },
   {
     timestamps: { createdAt: 'created_at', updatedAt: 'updated_at' },
-  }
+  },
 );
 
 // ==========================================
@@ -236,7 +236,7 @@ const tutorDocumentSchema = new mongoose.Schema(
   },
   {
     timestamps: { createdAt: 'created_at', updatedAt: 'updated_at' },
-  }
+  },
 );
 
 // ==========================================
@@ -297,15 +297,15 @@ const centerSchema = new mongoose.Schema(
   },
   {
     timestamps: { createdAt: 'created_at', updatedAt: 'updated_at' },
-  }
+  },
 );
 
-tutorProfileSchema.add({province: {type: String, index: true}});
-tutorProfileSchema.index({verification_status:1, teaching_mode:1, rate_min:1});
-for (const schema of [tutorProfileSchema,centerSchema]) {
-  schema.add({reject_reason: String, reviewed_at: Date, reviewed_by: mongoose.Schema.Types.ObjectId});
+tutorProfileSchema.add({ province: { type: String, index: true } });
+tutorProfileSchema.index({ verification_status: 1, teaching_mode: 1, rate_min: 1 });
+for (const schema of [tutorProfileSchema, centerSchema]) {
+  schema.add({ reject_reason: String, reviewed_at: Date, reviewed_by: mongoose.Schema.Types.ObjectId });
 }
-tutorDocumentSchema.add({mime: String, archived_at: Date});
+tutorDocumentSchema.add({ mime: String, archived_at: Date });
 module.exports = {
   StudentProfile: mongoose.model('StudentProfile', studentProfileSchema),
   TutorProfile: mongoose.model('TutorProfile', tutorProfileSchema),

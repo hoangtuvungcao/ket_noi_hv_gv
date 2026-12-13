@@ -45,7 +45,7 @@ const otpCodeSchema = new mongoose.Schema(
   },
   {
     timestamps: { createdAt: 'created_at', updatedAt: 'updated_at' },
-  }
+  },
 );
 
 // ==========================================
@@ -79,7 +79,7 @@ const refreshTokenSchema = new mongoose.Schema(
   },
   {
     timestamps: { createdAt: 'created_at', updatedAt: 'updated_at' },
-  }
+  },
 );
 
 // ==========================================
@@ -123,10 +123,10 @@ const auditLogSchema = new mongoose.Schema(
   },
   {
     timestamps: { createdAt: 'created_at', updatedAt: false },
-  }
+  },
 );
 
-otpCodeSchema.index({email: 1, type: 1}, {unique: true});
+otpCodeSchema.index({ email: 1, type: 1 }, { unique: true });
 module.exports = {
   OtpCode: mongoose.model('OtpCode', otpCodeSchema),
   RefreshToken: mongoose.model('RefreshToken', refreshTokenSchema),

@@ -97,7 +97,7 @@ const classRequestSchema = new mongoose.Schema(
   },
   {
     timestamps: { createdAt: 'created_at', updatedAt: 'updated_at' },
-  }
+  },
 );
 
 // ==========================================
@@ -168,13 +168,13 @@ const centerJobSchema = new mongoose.Schema(
   },
   {
     timestamps: { createdAt: 'created_at', updatedAt: 'updated_at' },
-  }
+  },
 );
 
-centerJobSchema.add({province: {type: String, index: true}, filled: {type: Number, default: 0}});
-for (const schema of [classRequestSchema,centerJobSchema]) {
-  schema.add({reject_reason: String, deleted_at: Date, reviewed_at:Date});
-  schema.index({status:1, subject_id:1, province:1, created_at:-1});
+centerJobSchema.add({ province: { type: String, index: true }, filled: { type: Number, default: 0 } });
+for (const schema of [classRequestSchema, centerJobSchema]) {
+  schema.add({ reject_reason: String, deleted_at: Date, reviewed_at: Date });
+  schema.index({ status: 1, subject_id: 1, province: 1, created_at: -1 });
 }
 module.exports = {
   ClassRequest: mongoose.model('ClassRequest', classRequestSchema),

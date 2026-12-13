@@ -13,7 +13,7 @@ export default defineConfig({
     host: 'localhost',
     proxy: {
       '/api': process.env.API_PROXY || 'http://127.0.0.1:5000',
-      '/socket.io': {target:process.env.API_PROXY || 'http://127.0.0.1:5000', ws:true},
+      '/socket.io': { target: process.env.API_PROXY || 'http://127.0.0.1:5000', ws: true },
     },
   },
 });
