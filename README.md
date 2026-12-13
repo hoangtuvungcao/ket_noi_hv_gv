@@ -1,120 +1,72 @@
-# GIA SƯ VIỆT – KẾT NỐI GIA SƯ, NÂNG TẦM TRI THỨC
-> Nền tảng kết nối trực tiếp giữa gia sư, giáo viên, học viên & trung tâm đào tạo trên toàn quốc.
+# Gia Sư Việt · Web nâng cao
 
----
+Kết nối học viên, phụ huynh, gia sư và trung tâm. Bản chạy gồm React/Vite, Express, MongoDB **replica set**, Socket.IO, email OTP và lưu trữ tệp riêng. Express phục vụ cả `frontend/dist` và `/api/v1` sau khi build.
 
-## 📖 1. Giới thiệu tổng quan
+[Báo cáo PDF](docs/bao-cao/Tieu-luan-Web-nang-cao.pdf) · [Bản Word](docs/bao-cao/Tieu-luan-Web-nang-cao.docx) · [Ảnh chụp Chrome](docs/bao-cao/anh/) · [Kiểm thử tích hợp](docs/bao-cao/kiem-thu.txt) · [Luồng trình duyệt](docs/bao-cao/luong-trinh-duyet.txt)
 
-**Gia Sư Việt** là giải pháp công nghệ giáo dục hiện đại, kết nối trực tiếp học viên/phụ huynh với đội ngũ gia sư và giáo viên có chuyên môn cao:
-* **Học viên & Phụ huynh:** Tìm kiếm gia sư theo môn học, cấp lớp, địa điểm hoặc học online; xem hồ sơ minh bạch; học thử miễn phí.
-* **Gia sư & Giáo viên:** Sinh viên giỏi, cử nhân, giáo viên nhận lớp dạy kèm đúng năng lực, chủ động thời gian và mức học phí mong muốn.
-* **Trung tâm đào tạo:** Đăng tin tuyển dụng giáo viên, quản lý hồ sơ ứng viên nhanh chóng và minh bạch.
-* **Bảo mật & Kiểm duyệt:** Toàn bộ thông tin cá nhân (SĐT, email, địa chỉ) được che mờ công khai cho đến khi đôi bên đồng ý nhận lớp; số CCCD và địa chỉ chi tiết được mã hóa bằng thuật toán AES-256.
+![Trang chủ chụp từ ứng dụng đang chạy](docs/bao-cao/anh/01-home.png)
 
----
+## Chạy thử bằng Docker Compose
 
-## 🛠️ 2. Công nghệ sử dụng
+Cần Docker Compose và Node.js 20 trở lên trên máy host. Mở terminal ở thư mục chứa `compose.yaml`. Chỉ chạy `npm run setup` lần đầu; lệnh chủ động từ chối ghi đè `backend/.env` đã có.
 
-| Tầng | Công nghệ / Thư viện chính |
-| :--- | :--- |
-| **Frontend** | React 18, Vite 5, React Router v6, TailwindCSS 3, Axios, Lucide React |
-| **Backend** | Node.js (v20+), Express 4.21, Mongoose 8 (MongoDB), JWT, Bcrypt, Joi, Helmet, CORS, Cookie-parser, Rate Limit, Nodemailer |
-| **Bảo mật** | Mã hóa AES-256-CBC, HttpOnly Cookie (SameSite=Strict), Interceptor tự động Refresh Token, Rate Limiting chống brute-force |
-| **Cơ sở dữ liệu** | MongoDB (hỗ trợ Local và MongoDB Atlas) |
-
----
-
-## 🚀 3. Hướng dẫn cài đặt và khởi chạy
-
-### 3.1. Yêu cầu môi trường
-* **Node.js:** phiên bản 18 trở lên (khuyên dùng Node 20 LTS).
-* **MongoDB:** phiên bản 6 trở lên đang chạy cục bộ hoặc chuỗi kết nối MongoDB Atlas.
-
-### 3.2. Cài đặt thư viện
-Từ thư mục gốc dự án:
 ```bash
-# Cài đặt cho Backend
-cd backend && npm install
-
-# Cài đặt cho Frontend
-cd ../frontend && npm install
+npm run setup
+docker compose up -d --build --wait
+read -rsp 'Mật khẩu mẫu (ít nhất 10 ký tự): ' DEMO_PASSWORD; echo
+export DEMO_PASSWORD
+docker compose exec -T -e DEMO_PASSWORD app npm run demo
+unset DEMO_PASSWORD
 ```
 
-### 3.3. Cấu hình biến môi trường (`.env`)
-1. **Backend (`backend/.env`):** Sao chép từ `backend/.env.example`:
-   ```env
-   PORT=5000
-   NODE_ENV=development
-   APP_NAME="Gia Sư Việt"
-   CLIENT_URL=http://localhost:5173
-   DB_URI=mongodb://127.0.0.1:27017/ket_noi_hv_gv
-   JWT_SECRET=jwt_access_secret_key_sprint_1_dev_2026_very_secret_key
-   JWT_REFRESH_SECRET=jwt_refresh_secret_key_sprint_1_dev_2026_very_secret_key
-   ENCRYPTION_KEY=12345678901234567890123456789012
-   ```
-2. **Frontend (`frontend/.env`):** Sao chép từ `frontend/.env.example`:
-   ```env
-   VITE_API_URL=http://localhost:5000/api/v1
-   ```
+Truy cập `http://localhost:5000` (đúng hostname `localhost`). Các tài khoản dùng mật khẩu vừa đặt: `hocvien@example.test`, `giasu@example.test`, `giasu2@example.test`, `trungtam@example.test`, `admin@example.test`. Dữ liệu minh họa là hư cấu, không phải hồ sơ hay nhận xét thực của người trong ảnh. Không dùng giấy tờ thật khi demo. Seed chỉ chạy khi DB có hậu tố `_demo`, chưa có tài khoản, ngoài production. Không chạy lại seed sau mỗi lần khởi động.
 
-### 3.4. Khởi chạy ứng dụng
-Từ thư mục gốc dự án:
+- `docker compose logs -f app`: xem OTP cục bộ khi không cấu hình SMTP. `docker compose ps`: kiểm tra health check. `docker compose down`: dừng, giữ volume. Không dùng `down -v` nếu cần giữ dữ liệu.
+- Compose chỉ dùng cho bản cục bộ: mở cổng HTTP ở loopback, DB nằm trong mạng riêng và không publish port. File thực tế lưu ở volume `files`, MongoDB ở `db`.
+- Tại máy đã kiểm thử, nếu sử dụng project Compose `gsv_webnc` thì thêm `-p gsv_webnc` sau `docker compose` trong các lệnh quản lý.
+
+## Chạy nguồn để phát triển
+
+1. Cài Node.js 20/22, npm, MongoDB và `mongosh`. Chạy `npm run install:all`, `npm run setup` nếu chưa có `.env`.
+2. Dùng replica set `gsv` để các cập nhật nhiều collection có giao dịch. Ví dụ **trên thư mục mới và cổng trống**, một terminal riêng:
+
 ```bash
-# 1. Khởi động Backend (cổng 5000)
-npm run dev:backend
-
-# 2. Khởi động Frontend (cổng 5173)
-npm run dev:frontend
-
-# 3. Chạy kiểm thử tự động toàn bộ API
-npm run test:backend
+mkdir -p backend/.data/mongo
+mongod --dbpath backend/.data/mongo --bind_ip 127.0.0.1 --port 27017 --replSet gsv
 ```
 
-* **Trang web người dùng:** [http://localhost:5173](http://localhost:5173)
-* **API Backend:** [http://localhost:5000](http://localhost:5000)
-* **Kiểm tra trạng thái máy chủ:** [http://localhost:5000/api/v1/health](http://localhost:5000/api/v1/health)
+3. Chỉ khởi tạo một lần trong terminal khác: `mongosh --quiet --eval 'rs.initiate({_id:"gsv",members:[{_id:0,host:"127.0.0.1:27017"}]})'`. Nếu đang dùng MongoDB khác, trỏ `DB_URI` của `backend/.env` đến replica set riêng, không thay đổi máy chủ đang hoạt động. Chọn database `gsv_demo` nếu cần dữ liệu mẫu.
+4. `npm run seed` tạo danh mục, có thể cung cấp `ADMIN_EMAIL` và `ADMIN_PASSWORD` (ít nhất 12 ký tự) qua môi trường để tạo quản trị cấp cao lần đầu. Hoặc đặt `DEMO_PASSWORD` rồi chạy `npm run demo` trên DB mẫu trống thay cho seed quản trị.
+5. Hai terminal: `npm run dev:backend` và `npm run dev:frontend`. Mở `http://localhost:5173`. Vite chuyển tiếp `/api` và `/socket.io` tới `127.0.0.1:5000`; có thể đặt `API_PROXY` khi chạy frontend. Không chạy đồng thời Compose và backend local trên cùng cổng. Đặt `CLIENT_URL` đúng origin trình duyệt.
+6. Kiểm tra `npm run test:backend` và `npm run build:frontend`. Test tạo database ngẫu nhiên `gsv_test_*` trên replica set `gsv` cục bộ, mặc định cổng 27017 hoặc `TEST_MONGO_PORT`, rồi chỉ xóa DB và thư mục tạm của test. Không trỏ test vào dữ liệu thật. Test thay SMTP bằng hộp nhận trong bộ nhớ. GitHub Actions chạy build và test trong môi trường mới.
 
----
+## Kịch bản trình diễn
 
-## 📂 4. Cấu trúc thư mục
+1. Khách lọc gia sư theo môn và tỉnh, xem học phí, đánh giá và lịch rảnh. Đăng ký tài khoản học viên, gia sư hoặc trung tâm, nhập mã email. Quản trị không tự đăng ký.
+2. Gia sư cập nhật hồ sơ, thêm môn và lịch không chồng chéo, nộp căn cước và bằng cấp/thẻ sinh viên. Trung tâm nộp giấy phép. Quản trị duyệt hoặc từ chối có lý do. Các tài khoản mẫu đã được tạo sẵn trạng thái duyệt để trình diễn; không nộp lại giấy tờ cho tài khoản mẫu trừ khi muốn quay về chờ duyệt.
+3. Học viên đăng yêu cầu. Quản trị duyệt tin. Gia sư ứng tuyển. Học viên mở **Tin của tôi** → chọn ứng viên → **Nhận gia sư**. Có thể dùng nhiều hồ sơ trình duyệt để đăng nhập đồng thời. Chỉ thành viên lớp xem liên hệ, hẹn học thử, chat, gửi tệp, xác nhận học thử, kết thúc hoặc hủy. Một đánh giá cho mỗi lớp đã xác nhận học thử.
+4. Trung tâm đăng việc có số lượng và hạn. Tin đóng khi nhận đủ. Quản trị xử lý báo cáo, quản lý danh mục, khóa/mở tài khoản, xem thống kê. Nhật ký chỉ dành cho quản trị cấp cao.
+5. `CONNECTION_FEE=0` mặc định tắt phí. Nếu bật, cấu hình `TRANSFER_INSTRUCTIONS` và mức phí nguyên VND; gia sư xác nhận khi ứng tuyển, nhận phiếu khi ghép lớp, gửi mã giao dịch. Quản trị kiểm tra chứng từ ngoài hệ thống rồi xác nhận hoặc trả lại. Không có cổng ngân hàng tự động. Dữ liệu kiểm thử không phát sinh chuyển tiền thật.
 
-```
-ket_noi_hv_gv/
-├── backend/                    # Máy chủ API Node.js & Express
-│   ├── src/
-│   │   ├── controllers/        # Bộ điều khiển xử lý logic nghiệp vụ
-│   │   ├── middlewares/        # Middlewares xác thực, RBAC, validate, rate-limit, error
-│   │   ├── models/             # 16 Mô hình dữ liệu Mongoose (users, profiles, matches...)
-│   │   ├── routes/             # Tuyến đường định tuyến API /api/v1/...
-│   │   └── utils/              # Tiện ích mã hóa AES-256, chuẩn hóa API response, gửi OTP
-│   ├── server.js               # Điểm khởi động máy chủ
-│   └── test-sprint1.js         # Kịch bản kiểm thử tự động
-├── frontend/                   # Ứng dụng giao diện React + Vite
-│   ├── public/                 # Favicon và tài nguyên tĩnh
-│   └── src/
-│       ├── assets/             # Logo huy hiệu chính thức Gia Sư Việt
-│       ├── components/         # Bố cục MainLayout, Navbar, Footer
-│       ├── contexts/           # AuthContext quản lý phiên làm việc an toàn
-│       ├── pages/              # Trang chủ, Đăng nhập, Đăng ký, OTP, Bảng điều khiển
-│       ├── routes/             # AppRoutes, ProtectedRoute, RoleRoute
-│       └── services/           # axiosClient (tự refresh token), auth.service
-├── SPRINT_1.md                 # Báo cáo tổng hợp nghiệm thu chi tiết Sprint 1
-└── README.md                   # Tài liệu hướng dẫn này
-```
+## Vận hành ngoài môi trường thử nghiệm
 
----
+- Dùng `Dockerfile` với cấu hình môi trường riêng (không dùng nguyên Compose demo). Hoặc `npm run build:frontend` rồi `npm start`. Thiết lập `NODE_ENV=production`, `CLIENT_URL=https://...`, `DB_URI` cho replica set được xác thực, ba khóa ngẫu nhiên riêng biệt, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_SECURE`. Không đưa các giá trị này vào source, Vite hoặc log. Bảo quản `ENCRYPTION_KEY` đúng 32 byte để mở được dữ liệu cũ.
+- Đặt sau reverse proxy HTTPS cùng origin, chuyển tiếp cả WebSocket `/socket.io/`, giới hạn body phù hợp multipart 5 MB. Chỉ đặt `TRUST_PROXY=1` nếu đúng một proxy được tin cậy và app không thể bị truy cập trực tiếp. Kiểm tra `GET /api/v1/health`.
+- Mặc định `DATA_DIR` chứa ảnh đại diện công khai và thư mục `private` tách biệt; bắt buộc gắn volume bền vững. Có thể cấu hình `PRIVATE_S3_BUCKET` cùng `AWS_REGION` và quyền IAM tối thiểu qua vai trò máy chủ. S3 chỉ chứa tài liệu riêng và tệp chat; API xác thực rồi truyền tệp. Khi chuyển kho cần di chuyển tệp cũ theo đúng khóa. Không bật đọc công khai cho bucket. Tài liệu hồ sơ dùng đường dẫn ứng dụng ký 5 phút và bắt buộc đăng nhập.
+- Trước khi mở công khai: thử SMTP/S3 trên tài nguyên thật, rà soát quyền, sao lưu mã hóa và diễn tập phục hồi, thiết lập quét tệp, giám sát, chính sách lưu/xóa và kiểm thử tải. Nếu có dữ liệu Sprint 1, sao lưu và xử lý trùng số điện thoại, OTP, môn học; chuẩn hóa lương thành số, địa chỉ và phiên cũ trước khi cập nhật chỉ mục. Bản chạy được kiểm chứng trên DB mới, một tiến trình Node. Không tuyên bố đã triển khai tên miền công cộng hoặc đã được PO nghiệm thu.
 
-## 📅 5. Lộ trình phát triển dự án (Agile Scrum)
+## Đối chiếu mã nguồn
 
-* [x] **Sprint 1 (Tuần 1-2):** Chuẩn bị, Thiết kế ERD (16 Models), API Contract RESTful `/api/v1`, Khởi tạo Express, Kết nối DB, React + Vite + Tailwind, axiosClient có cơ chế Refresh Token, Nhận diện thương hiệu Gia Sư Việt. *(Đã hoàn thành 100%)*
-* [x] **Sprint 2 (Tuần 1-2):** Hoàn thiện Core Auth (US01, US02): Đăng ký 3 vai trò, Xác thực OTP email, Đăng nhập JWT + Cookie HttpOnly, Quên mật khẩu, Bảng điều khiển người dùng. *(Đã hoàn thành)*
-* [ ] **Sprint 3 (Tuần 3):** Hồ sơ & Kiểm duyệt (US03, US04): Form hồ sơ HV/GS/TT, tải giấy tờ CCCD/bằng cấp qua Multer vào kho riêng tư, trang Admin duyệt hồ sơ và cấp huy hiệu xác thực.
-* [ ] **Sprint 4 (Tuần 4):** Đăng tin & Tìm kiếm (US05, US06, US09, US10): Đăng yêu cầu tìm gia sư, bộ lọc tìm kiếm theo môn/giá/khu vực, duyệt tin đăng.
-* [ ] **Sprint 5 (Tuần 5):** Kết nối lớp học (US07, US08, US12): Ứng tuyển, chấp nhận ứng viên, mở thông tin liên hệ, thuật toán gợi ý gia sư phù hợp.
-* [ ] **Sprint 6 (Tuần 6):** Tương tác Realtime (US11, US13, US14, US15): Nhắn tin trực tiếp qua Socket.IO, chuông thông báo, chấm điểm đánh giá sau buổi học.
-* [ ] **Sprint 7 (Tuần 7):** Quản trị & Hoàn thiện (US16, US17, US18): Thống kê doanh thu, quản lý danh mục môn, kiểm thử an toàn thông tin OWASP, đóng gói triển khai (Deploy).
+| Phạm vi | Nơi triển khai |
+|---|---|
+| US01–02 | `backend/src/controllers/auth.controller.js`, `frontend/src/pages/auth/` |
+| US03–04 | `routes/profiles.js`, `services/files.js`, `dashboard/Profile.jsx`, `dashboard/Admin.jsx` |
+| US05–10, US12 | `routes/catalog.js`, `services/catalog.js`, `routes/classes.js`, `Catalog.jsx`, `dashboard/Posts.jsx` |
+| US11, US13–15 | `services/chat.js`, `routes/interaction.js`, `dashboard/Interactions.jsx` |
+| US16–18 | `routes/admin.js`, `routes/payments.js`, `dashboard/Admin.jsx`, `dashboard/Payments.jsx` |
 
----
+Tài liệu Sprint 1 trong thư mục gốc là bản lịch sử. Xem [đặc tả được giao](https://docs.google.com/document/d/1OBdl_xpcK5YsxFl_H2-qnlsY_7mFzFN606kKB0hCVQA/edit?usp=sharing) và `backend/test/workflow.test.js` để đối chiếu các trường API thật. Trên điện thoại, vuốt ngang thanh tài khoản để xem các mục tiếp theo.
 
-## 📄 6. Tài liệu nghiệm thu chi tiết
-Xem chi tiết đầy đủ về sơ đồ quan hệ thực thể (Mermaid ERD), bảng mã danh mục API và kiến trúc bảo mật tại file [`SPRINT_1.md`](SPRINT_1.md).
+## Ảnh và tài nguyên
+
+Logo kế thừa từ dự án. Ảnh minh họa lấy từ Pexels, lưu WebP cục bộ; mã ảnh trang chủ `8617762`, avatar theo mã trong tên tệp `frontend/public/demo/`: `1181690`, `8617725`, `3769023`, `2379004`, `1181519`, `415829`, `3777943`, `774909`, `220453`, `733872`, `3769021`, `614810`. Tra nguồn theo `https://www.pexels.com/photo/<mã>/`. Các chân dung không đại diện cho danh tính hay chứng thực ngoài đời. Phông Be Vietnam Pro phân phối bằng Fontsource, biểu tượng Lucide. Ảnh giao diện trong báo cáo được chụp trực tiếp bằng Chrome từ bản Docker chạy cục bộ.
