@@ -1,8 +1,10 @@
-# Gia Sư Việt · Web nâng cao
+# Gia Sư Việt · Thiết kế và lập trình Web nâng cao
 
 Kết nối học viên, phụ huynh, gia sư và trung tâm. Bản chạy gồm React/Vite, Express, MongoDB **replica set**, Socket.IO, email OTP và lưu trữ tệp riêng. Express phục vụ cả `frontend/dist` và `/api/v1` sau khi build.
 
-[Báo cáo PDF](docs/bao-cao/Tieu-luan-Web-nang-cao.pdf) · [Bản Word](docs/bao-cao/Tieu-luan-Web-nang-cao.docx) · [Ảnh chụp Chrome](docs/bao-cao/anh/) · [Kiểm thử tích hợp](docs/bao-cao/kiem-thu.txt) · [Luồng trình duyệt](docs/bao-cao/luong-trinh-duyet.txt)
+**Tiểu luận học phần · Ngành Công nghệ thông tin, Khoa Khoa học Tự nhiên và Công nghệ, Trường Đại học Tây Nguyên.** Bài viết dùng Gia Sư Việt để phân tích phân quyền, giao dịch khi hai yêu cầu đến đồng thời và cách xếp hạng gia sư. Bản PDF gồm 42 trang A4, có 29 ảnh chụp từ ứng dụng chạy trên Chrome. Bìa Word để trống thông tin giảng viên, sinh viên, mã số và lớp học phần.
+
+[Tiểu luận PDF](docs/bao-cao/Tieu-luan-Web-nang-cao.pdf) · [Bản Word](docs/bao-cao/Tieu-luan-Web-nang-cao.docx) · [Ảnh chụp Chrome](docs/bao-cao/anh/) · [Kiểm thử tích hợp](docs/bao-cao/kiem-thu.txt) · [Luồng trình duyệt](docs/bao-cao/luong-trinh-duyet.txt)
 
 ![Trang chủ chụp từ ứng dụng đang chạy](docs/bao-cao/anh/01-home.png)
 
@@ -39,6 +41,14 @@ mongod --dbpath backend/.data/mongo --bind_ip 127.0.0.1 --port 27017 --replSet g
 4. `npm run seed` tạo danh mục, có thể cung cấp `ADMIN_EMAIL` và `ADMIN_PASSWORD` (ít nhất 12 ký tự) qua môi trường để tạo quản trị cấp cao lần đầu. Hoặc đặt `DEMO_PASSWORD` rồi chạy `npm run demo` trên DB mẫu trống thay cho seed quản trị.
 5. Hai terminal: `npm run dev:backend` và `npm run dev:frontend`. Mở `http://localhost:5173`. Vite chuyển tiếp `/api` và `/socket.io` tới `127.0.0.1:5000`; có thể đặt `API_PROXY` khi chạy frontend. Không chạy đồng thời Compose và backend local trên cùng cổng. Đặt `CLIENT_URL` đúng origin trình duyệt.
 6. Kiểm tra `npm run test:backend` và `npm run build:frontend`. Test tạo database ngẫu nhiên `gsv_test_*` trên replica set `gsv` cục bộ, mặc định cổng 27017 hoặc `TEST_MONGO_PORT`, rồi chỉ xóa DB và thư mục tạm của test. Không trỏ test vào dữ liệu thật. Test thay SMTP bằng hộp nhận trong bộ nhớ. GitHub Actions chạy build và test trong môi trường mới.
+
+## Tái lập thực nghiệm của Chương 4
+
+Chạy từ thư mục gốc sau khi cài các gói của dự án. Các lệnh in kết quả ra terminal, không ghi đè các số liệu kèm tiểu luận.
+
+- `npm run test:backend` cần replica set riêng như mục phát triển. [Kết quả 18 ca](docs/bao-cao/kiem-thu.txt) bao gồm KT18: hai lệnh nhận cho một chỗ, lặp 10 lần. Mỗi lượt phải trả một phản hồi 200 và một 409, đóng tin, tạo đúng một lớp, một phòng và một phiếu phí thử. Đơn được nhận có thể khác giữa các lượt.
+- `node docs/bao-cao/thi-nghiem-goi-y.cjs` gọi trực tiếp `scoreTutor` với tám trường hợp, không cần kết nối CSDL. Đối chiếu [kết quả theo lịch và ngân sách](docs/bao-cao/thi-nghiem-goi-y.tsv) với Bảng 4.4.
+- `node docs/bao-cao/do-tre.cjs` cần ứng dụng mẫu ở `127.0.0.1:5000`. Mỗi API bỏ một lượt khởi động rồi đo 30 lượt liên tiếp đến khi đọc xong JSON. [Số đo gốc](docs/bao-cao/do-tre.txt) phục vụ Bảng 4.5, không phải kết quả kiểm thử tải trên môi trường thật.
 
 ## Kịch bản trình diễn
 
